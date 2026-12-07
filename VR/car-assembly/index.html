@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VR car assembly — exploded view</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --void: #0e1013;
+    --panel: rgba(246, 248, 250, .88);
+    --ink: #14181d;
+    --muted: #56606b;
+    --accent: #0a8597;
+    --hair: rgba(10, 133, 151, .55);
+    --track: #c9d2da;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --panel: rgba(14, 17, 21, .80);
+      --ink: #e8ecef;
+      --muted: #8d96a1;
+      --accent: #3fd7ea;
+      --hair: rgba(63, 215, 234, .5);
+      --track: #2b3038;
+    }
+  }
+  :root[data-theme="dark"] {
+    --panel: rgba(14, 17, 21, .80);
+    --ink: #e8ecef;
+    --muted: #8d96a1;
+    --accent: #3fd7ea;
+    --hair: rgba(63, 215, 234, .5);
+    --track: #2b3038;
+  }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); height: 100%; }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    height: 100%; margin: 0; overflow: hidden; background: var(--void);
+    font-family: "Saira Semi Condensed", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+  }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+  .rail {
+    position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    width: min(300px, calc(100vw - 32px));
+    background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-left: 2px solid var(--accent); padding: 16px 18px 18px;
+  }
+  .rail h1 { font-size: 26px; line-height: 1.05; font-weight: 600; margin: 0 0 2px; letter-spacing: .01em; }
+  .rail p { margin: 0 0 14px; color: var(--muted); font-size: 15px; line-height: 1.35; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  label.slider { display: block; font-size: 14px; color: var(--muted); margin: 4px 0 6px; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0 0 14px; }
+  button {
+    font: 400 16px/1 "Saira Semi Condensed", "Segoe UI", Arial, sans-serif;
+    color: var(--ink); background: transparent; border: 1px solid var(--hair);
+    padding: 9px 14px 10px; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #061114; border-color: var(--accent); font-weight: 600; }
+  button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #vrBtn { margin-top: 12px; width: 100%; padding: 12px 14px 13px; font-size: 18px; }
+  #vrBtn[hidden] { display: none; }
+  #vrStatus { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+  #vrStatus a { color: var(--accent); }
+
+  .info {
+    position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    width: min(340px, calc(100vw - 32px));
+    border-left: 2px solid var(--accent);
+    background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 12px 16px 14px 16px;
+  }
+  .info h2 { margin: 0; font-weight: 300; font-size: 30px; line-height: 1.1; color: var(--accent); }
+  .info p { margin: 4px 0 0; font-size: 15px; line-height: 1.4; max-width: 60ch; }
+  .info small { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; }
+  @media (max-width: 720px) {
+    .info { top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto; left: 16px; right: 16px; width: auto; }
+    .rail { width: auto; right: 16px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<section class="rail" aria-label="Controls">
+  <h1>VR car assembly</h1>
+  <p>Take the car apart here, or put on your Quest and pull each part out with your hands.</p>
+  <label class="slider" for="explode">Expand</label>
+  <input id="explode" type="range" min="0" max="100" value="0">
+  <div class="row">
+    <button id="expandBtn" class="primary">Expand all</button>
+    <button id="assembleBtn">Assemble</button>
+    <button id="labelsBtn" aria-pressed="true">Labels on</button>
+    <button id="resetBtn">Reset</button>
+  </div>
+  <button id="vrBtn" class="primary" hidden>Enter VR</button>
+  <p id="vrStatus">Checking for a VR headset…</p>
+</section>
+
+<aside class="info" aria-live="polite">
+  <h2 id="partName">Pick a part</h2>
+  <p id="partDesc">Drag to turn the view, scroll to zoom, and click any part to see what it is.</p>
+  <small id="partHint">Press E to expand or assemble.</small>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  const T = THREE;
+  const CYAN = 0x3fd7ea;
+  const FONT = '"Saira Semi Condensed", "Segoe UI", Arial, sans-serif';
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------------------------------------------------------------- renderer / scene
+  const stage = document.getElementById('stage');
+  const renderer = new T.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputEncoding = T.sRGBEncoding;
+  renderer.xr.enabled = true;
+  stage.appendChild(renderer.domElement);
+
+  const scene = new T.Scene();
+  scene.background = new T.Color(0x0e1013);
+  const camera = new T.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.01, 60);
+
+  scene.add(new T.HemisphereLight(0xe3ecf4, 0x15181c, 0.7));
+  const key = new T.DirectionalLight(0xffffff, 1.35); key.position.set(2.2, 4, 3); scene.add(key);
+  const rim = new T.DirectionalLight(0x9cc8ff, 0.55); rim.position.set(-3, 2.5, -2.5); scene.add(rim);
+
+  // grid room, echoing the render's studio
+  const floor = new T.GridHelper(8, 32, 0x1d2228, 0x121519); scene.add(floor);
+  const back = new T.GridHelper(8, 32, 0x171b20, 0x0f1114); back.rotation.x = Math.PI / 2; back.position.set(0, 4, -3.2); scene.add(back);
+  const side = new T.GridHelper(8, 32, 0x171b20, 0x0f1114); side.rotation.z = Math.PI / 2; side.position.set(-3.2, 4, 0); scene.add(side);
+
+  // wrapper = what you grab in VR; model = Fusion coordinates (mm, Z up), car shown at 0.4 scale (1.6 m long)
+  const wrapper = new T.Group(); scene.add(wrapper);
+  const model = new T.Group(); model.scale.setScalar(0.0004); model.rotation.x = -Math.PI / 2; wrapper.add(model);
+
+  const LK = 5;   // labels: same on-screen size as the rocket viewer at this model scale
+  // ---------------------------------------------------------------- materials
+  function std(color, metal, rough, extra) {
+    return new T.MeshStandardMaterial(Object.assign({ color: color, metalness: metal, roughness: rough, side: T.DoubleSide }, extra || {}));
+  }
+  const M = {
+    paint: std(0xb3121d, 0.2, 0.45), paint2: std(0x9a0f18, 0.2, 0.45), tyre: std(0x161616, 0, 0.88),
+    alu: std(0xb7bcc2, 0.85, 0.32), chrome: std(0xdfe3e8, 1, 0.14), steel: std(0x6d737a, 0.8, 0.4),
+    engine: std(0x3b3e43, 0.55, 0.45), black: std(0x1b1c1e, 0.1, 0.6), seat: std(0x2c2f34, 0, 0.88),
+    glass: std(0x9fc8e8, 0, 0.05, { transparent: true, opacity: 0.28, depthWrite: false }),
+    radiator: std(0x2a2d31, 0.6, 0.5), battery: std(0x111214, 0.1, 0.5), red: std(0xc0392b, 0.2, 0.4),
+    light: std(0xfff3c4, 0, 0.2, { emissive: 0x8a7a40 }), tail: std(0xc0151f, 0, 0.3, { emissive: 0x5a0000 }),
+    spring: std(0xd4a017, 0.6, 0.35), cover: std(0xc0392b, 0.3, 0.35)
+  };
+
+  // ---------------------------------------------------------------- parts table
+  // [component name, label, description, exploded offset (mm, X = length, Y = width, Z = up), label side, show label in exploded view]
+  const DEF = [
+    ['Body_Shell', 'Body shell', 'Outer body: roof, bonnet line, boot and floor pan. Lifts off to expose everything underneath.', [0, 0, 1500], 1, true],
+    ['Hood', 'Hood', 'Bonnet panel over the engine bay, hinged at the windscreen end.', [300, 0, 1950], 1, true],
+    ['Windshield', 'Windshield', 'Laminated front glass, bonded into the body shell.', [450, 0, 1650], -1, true],
+    ['Side_Panel_L', 'Side panel', 'Left side panel with door openings, window frames and wheel arches.', [0, 1500, 600], 1, true],
+    ['Side_Panel_R', 'Side panel', 'Right side panel with door openings, window frames and wheel arches.', [0, -1500, 600], 1, false],
+    ['Front_Bumper', 'Front bumper', 'Energy-absorbing front bumper bolted to the chassis rails.', [900, 0, 0], 1, true],
+    ['Rear_Bumper', 'Rear bumper', 'Rear bumper with the tail lamps.', [-900, 0, 0], -1, true],
+    ['Headlights', 'Headlights', 'Pair of headlamp units at the front corners.', [1100, 0, 250], 1, true],
+    ['Seat_Driver', 'Seat', 'Driver seat on the right-hand side: cushion and reclined backrest.', [-200, 0, 650], -1, true],
+    ['Seat_Passenger', 'Seat', 'Front passenger seat.', [-200, 0, 650], -1, false],
+    ['Steering', 'Steering', 'Steering wheel and column that turn the front wheels through the steering rack.', [700, 0, 700], 1, true],
+    ['Radiator', 'Radiator', 'Cools the engine coolant with air flowing in through the grille.', [1300, 0, 350], 1, true],
+    ['Battery', 'Battery', '12 V battery that powers the starter motor and electrics.', [800, 700, 350], 1, true],
+    ['Engine', 'Engine', 'Inline engine: cylinder block, head, valve cover and front pulley.', [900, 0, 350], -1, true],
+    ['Gearbox', 'Gearbox', 'Transmission that changes the gear ratio between engine and wheels.', [450, 0, 300], -1, true],
+    ['Exhaust', 'Exhaust', 'Exhaust pipe and silencer that carry burnt gases to the rear.', [0, -1000, 0], -1, true],
+    ['Drive_Shaft', 'Drive shaft', 'Propeller shaft carrying torque from the gearbox to the rear axle.', [0, 0, 250], 1, true],
+    ['Differential', 'Differential', 'Lets the rear wheels turn at different speeds through corners.', [-500, 0, 250], -1, true],
+    ['Front_Suspension', 'Suspension', 'Front coil springs with dampers that absorb road shocks.', [0, 0, 450], 1, true],
+    ['Rear_Suspension', 'Suspension', 'Rear coil springs with dampers.', [0, 0, 450], -1, false],
+    ['Wheel_FL', 'Wheel', 'Tyre, alloy rim and hub cap.', [0, 650, 0], 1, true],
+    ['Wheel_FR', 'Wheel', 'Tyre, alloy rim and hub cap.', [0, -650, 0], 1, false],
+    ['Wheel_RL', 'Wheel', 'Tyre, alloy rim and hub cap.', [0, 650, 0], 1, false],
+    ['Wheel_RR', 'Wheel', 'Tyre, alloy rim and hub cap.', [0, -650, 0], 1, false],
+    ['Front_Axle', 'Front axle', 'Front axle beam that carries the front wheels.', [0, 0, 0], 1, true],
+    ['Rear_Axle', 'Rear axle', 'Rear axle that drives the rear wheels.', [0, 0, 0], -1, true],
+    ['Chassis_Frame', 'Chassis frame', 'Ladder frame: two side rails and five cross-members that carry every other part.', [0, 0, 0], -1, true]
+  ];
+
+  const parts = {};
+  const pickables = [];
+  DEF.forEach(function (d, i) {
+    const g = new T.Group(); g.name = d[0]; model.add(g);
+    parts[d[0]] = { name: d[0], group: g, label: d[1], desc: d[2], offset: new T.Vector3(d[3][0], d[3][1], d[3][2]),
+                    side: d[4], key: d[5], order: i, manual: false };
+  });
+
+  // ---------------------------------------------------------------- geometry helpers (mm, X = length, Y = width, Z = up)
+  function add(g, geo, mat, setup) {
+    const m = new T.Mesh(geo, mat); if (setup) setup(m);
+    m.userData.part = g.name; g.add(m); pickables.push(m); return m;
+  }
+  function box(g, x0, x1, y0, y1, z0, z1, mat) {
+    return add(g, new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat, function (m) { m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); });
+  }
+  function cylY(g, x, y0, y1, z, r, mat, seg) {   // cylinder along the car's width
+    return add(g, new T.CylinderGeometry(r, r, y1 - y0, seg || 32), mat, function (m) { m.position.set(x, (y0 + y1) / 2, z); });
+  }
+  function cylX(g, x0, x1, y, z, r, mat, seg) {   // cylinder along the car's length
+    return add(g, new T.CylinderGeometry(r, r, x1 - x0, seg || 32), mat, function (m) { m.rotation.z = Math.PI / 2; m.position.set((x0 + x1) / 2, y, z); });
+  }
+  function cylBetween(g, a, b, r, mat) {
+    const A = new T.Vector3(a[0], a[1], a[2]), B = new T.Vector3(b[0], b[1], b[2]), d = B.clone().sub(A);
+    return add(g, new T.CylinderGeometry(r, r, d.length(), 20), mat, function (m) {
+      m.position.copy(A).add(B).multiplyScalar(0.5);
+      m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize());
+    });
+  }
+  // profile drawn in the side view (x along the car, z up), extruded across the width from y0 to y1
+  function sideExtrude(g, shape, y0, y1, mat) {
+    return add(g, new T.ExtrudeGeometry(shape, { depth: y1 - y0, bevelEnabled: false, curveSegments: 24 }), mat, function (m) {
+      m.rotation.x = Math.PI / 2; m.position.y = y1;
+    });
+  }
+  function poly(pts) {
+    const s = new T.Shape(); s.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]);
+    s.closePath(); return s;
+  }
+  function hole(pts) {
+    const h = new T.Path(); h.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) h.lineTo(pts[i][0], pts[i][1]);
+    h.closePath(); return h;
+  }
+  function spring(g, x, y, z0, z1, R, wire, turns, mat) {
+    const pts = [];
+    for (let i = 0; i <= turns * 24; i++) {
+      const t = i / (turns * 24), a = t * turns * Math.PI * 2;
+      pts.push(new T.Vector3(x + R * Math.cos(a), y + R * Math.sin(a), z0 + (z1 - z0) * t));
+    }
+    return add(g, new T.TubeGeometry(new T.CatmullRomCurve3(pts), turns * 24, wire, 8, false), mat);
+  }
+  const P = function (n) { return parts[n].group; };
+
+  // ---------------------------------------------------------------- build the car (wheelbase 2500 mm, track 1450 mm, length 4000 mm)
+  const OUTER = [[-2000, 380], [2000, 380], [2020, 620], [1980, 820], [1300, 930], [720, 980], [250, 1420], [-1050, 1440], [-1650, 1020], [-2000, 960], [-2030, 640]];
+  const INNER = [[-1950, 430], [1950, 430], [1965, 620], [1930, 780], [1290, 880], [690, 930], [225, 1370], [-1025, 1390], [-1610, 990], [-1950, 915], [-1980, 640]];
+
+  (function body() {
+    const s = poly(OUTER); s.holes.push(hole(INNER));
+    sideExtrude(P('Body_Shell'), s, -840, 840, M.paint);
+  })();
+  (function hood() {
+    sideExtrude(P('Hood'), poly([[1975, 826], [1300, 936], [735, 986], [735, 1004], [1300, 954], [1975, 844]]), -800, 800, M.paint2);
+  })();
+  (function glass() {
+    sideExtrude(P('Windshield'), poly([[712, 990], [242, 1428], [222, 1428], [692, 990]]), -790, 790, M.glass);
+  })();
+  (function sidePanels() {
+    function panel() {
+      const s = new T.Shape(), arch = 365, hz = 380, ang = Math.asin((hz - 320) / arch);
+      s.moveTo(-2000, hz);
+      [-1250, 1250].forEach(function (cx) {
+        s.lineTo(cx - arch * Math.cos(ang), hz);
+        s.absarc(cx, 320, arch, Math.PI - ang, ang, true);
+      });
+      s.lineTo(2000, hz);
+      for (let i = 2; i < OUTER.length; i++) s.lineTo(OUTER[i][0], OUTER[i][1]);
+      s.closePath();
+      s.holes.push(hole([[690, 1000], [262, 1395], [-380, 1405], [-380, 1000]]));
+      s.holes.push(hole([[-440, 1000], [-440, 1405], [-1015, 1410], [-1575, 1030]]));
+      return s;
+    }
+    sideExtrude(P('Side_Panel_L'), panel(), 840, 870, M.paint);
+    sideExtrude(P('Side_Panel_R'), panel(), -870, -840, M.paint);
+  })();
+  box(P('Front_Bumper'), 2000, 2090, -880, 880, 400, 540, M.black);
+  (function rear() {
+    const g = P('Rear_Bumper');
+    box(g, -2090, -2000, -880, 880, 400, 540, M.black);
+    box(g, -2045, -2025, 560, 800, 700, 820, M.tail); box(g, -2045, -2025, -800, -560, 700, 820, M.tail);
+  })();
+  (function lamps() {
+    const g = P('Headlights');
+    cylX(g, 1985, 2025, 600, 720, 75, M.light); cylX(g, 1985, 2025, -600, 720, 75, M.light);
+    cylX(g, 1975, 1990, 600, 720, 88, M.chrome); cylX(g, 1975, 1990, -600, 720, 88, M.chrome);
+  })();
+  [['Seat_Driver', 120, 620], ['Seat_Passenger', -620, -120]].forEach(function (d) {
+    const g = P(d[0]), y0 = d[1], y1 = d[2];
+    box(g, -250, 250, y0, y1, 470, 600, M.seat);
+    add(g, new T.BoxGeometry(110, y1 - y0, 600), M.seat, function (m) { m.position.set(-290, (y0 + y1) / 2, 880); m.rotation.y = -0.22; });
+    add(g, new T.BoxGeometry(90, (y1 - y0) * 0.6, 160), M.seat, function (m) { m.position.set(-350, (y0 + y1) / 2, 1250); m.rotation.y = -0.22; });
+  });
+  (function steering() {
+    const g = P('Steering'), hub = new T.Vector3(450, 350, 1020), base = new T.Vector3(950, 350, 700);
+    cylBetween(g, [base.x, base.y, base.z], [hub.x, hub.y, hub.z], 22, M.steel);
+    const n = base.clone().sub(hub).normalize();
+    add(g, new T.TorusGeometry(190, 20, 14, 48), M.black, function (m) { m.position.copy(hub); m.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), n); });
+    add(g, new T.CylinderGeometry(55, 55, 40, 24), M.black, function (m) { m.position.copy(hub); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), n); });
+    [0, 2.1, 4.2].forEach(function (a) {
+      const u = new T.Vector3(0, Math.cos(a), Math.sin(a)).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(1, 0, 0), n));
+      cylBetween(g, [hub.x, hub.y, hub.z], [hub.x + u.x * 185, hub.y + u.y * 185, hub.z + u.z * 185], 12, M.black);
+    });
+  })();
+  (function radiator() {
+    const g = P('Radiator');
+    box(g, 1640, 1690, -460, 460, 430, 860, M.radiator);
+    for (let k = -8; k <= 8; k++) box(g, 1692, 1700, k * 52 - 6, k * 52 + 6, 440, 850, M.alu);
+    box(g, 1630, 1700, -470, 470, 860, 900, M.black);
+  })();
+  (function battery() {
+    const g = P('Battery');
+    box(g, 1100, 1380, 330, 540, 520, 720, M.battery);
+    add(g, new T.CylinderGeometry(18, 18, 30, 16), M.red, function (m) { m.rotation.x = Math.PI / 2; m.position.set(1150, 435, 735); });
+    add(g, new T.CylinderGeometry(18, 18, 30, 16), M.steel, function (m) { m.rotation.x = Math.PI / 2; m.position.set(1330, 435, 735); });
+  })();
+  (function engine() {
+    const g = P('Engine');
+    box(g, 900, 1450, -280, 280, 470, 820, M.engine);
+    box(g, 920, 1430, -250, 250, 820, 900, M.alu);
+    box(g, 940, 1410, -200, 200, 900, 950, M.cover);
+    cylX(g, 1450, 1490, 0, 600, 70, M.steel);
+    for (let k = 0; k < 4; k++) cylBetween(g, [1000 + k * 120, -280, 700], [1000 + k * 120, -330, 640], 22, M.steel);
+  })();
+  (function gearbox() {
+    const g = P('Gearbox');
+    box(g, 600, 900, -200, 200, 480, 760, M.alu);
+    add(g, new T.CylinderGeometry(240, 170, 120, 32), M.alu, function (m) { m.rotation.z = -Math.PI / 2; m.position.set(840, 0, 620); });
+  })();
+  (function exhaust() {
+    const g = P('Exhaust');
+    const curve = new T.CatmullRomCurve3([[1000, -330, 640], [930, -350, 470], [700, -340, 380], [200, -330, 370], [-950, -330, 380]].map(function (p) { return new T.Vector3(p[0], p[1], p[2]); }));
+    add(g, new T.TubeGeometry(curve, 60, 28, 12, false), M.steel);
+    cylX(g, -1550, -950, -330, 380, 95, M.steel); cylX(g, -2060, -1550, -330, 380, 30, M.chrome);
+  })();
+  (function shaft() {
+    const g = P('Drive_Shaft');
+    cylX(g, -1130, 600, 0, 430, 32, M.steel);
+    box(g, 570, 620, -45, 45, 385, 475, M.black); box(g, -1160, -1110, -45, 45, 385, 475, M.black);
+  })();
+  (function diff() {
+    const g = P('Differential');
+    add(g, new T.SphereGeometry(140, 28, 20), M.engine, function (m) { m.position.set(-1250, 0, 340); });
+    cylX(g, -1150, -1080, 0, 410, 70, M.engine);
+  })();
+  [['Front_Suspension', 1250], ['Rear_Suspension', -1250]].forEach(function (d) {
+    const g = P(d[0]), x = d[1];
+    [560, -560].forEach(function (y) {
+      spring(g, x, y, 360, 530, 55, 10, 6, M.spring);
+      add(g, new T.CylinderGeometry(20, 20, 190, 16), M.black, function (m) { m.rotation.x = Math.PI / 2; m.position.set(x, y, 445); });
+      box(g, x - 70, x + 70, y > 0 ? 450 : -630, y > 0 ? 630 : -450, 530, 550, M.steel);   // spring perch on the chassis rail
+    });
+  });
+  [['Wheel_FL', 1250, 725], ['Wheel_FR', 1250, -725], ['Wheel_RL', -1250, 725], ['Wheel_RR', -1250, -725]].forEach(function (d) {
+    const g = P(d[0]), x = d[1], y = d[2];
+    cylY(g, x, y - 100, y + 100, 320, 320, M.tyre, 48);
+    cylY(g, x, y - 103, y + 103, 320, 205, M.alu, 36);
+    cylY(g, x, y - 110, y + 110, 320, 70, M.chrome, 20);
+  });
+  [['Front_Axle', 1250], ['Rear_Axle', -1250]].forEach(function (d) {
+    const g = P(d[0]);
+    cylY(g, d[1], -630, 630, 320, 35, M.steel);
+  });
+  (function chassis() {
+    const g = P('Chassis_Frame');
+    box(g, -1800, 1800, 370, 450, 380, 480, M.black); box(g, -1800, 1800, -450, -370, 380, 480, M.black);
+    [-1700, -900, -100, 700, 1700].forEach(function (c) { box(g, c - 40, c + 40, -370, 370, 395, 465, M.black); });
+  })();
+
+  // ---------------------------------------------------------------- per-part centres (model space, assembled)
+  model.updateMatrixWorld(true);
+  const tmpBox = new T.Box3();
+  Object.values(parts).forEach(function (p) {
+    const bb = new T.Box3();
+    p.group.updateMatrix();
+    p.group.children.forEach(function (m) {
+      m.updateMatrix();
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      tmpBox.copy(m.geometry.boundingBox).applyMatrix4(m.matrix).applyMatrix4(p.group.matrix);
+      bb.union(tmpBox);
+    });
+    p.center = bb.getCenter(new T.Vector3());
+    p.home = { pos: p.group.position.clone(), quat: p.group.quaternion.clone(), scale: p.group.scale.clone() };
+  });
+
+  // ---------------------------------------------------------------- labels (cyan, underlined, like the render)
+  const labelMeshes = [];
+  function makeLabel(p) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 96;
+    const g = c.getContext('2d');
+    g.font = '400 54px ' + FONT; const w = Math.min(460, g.measureText(p.label).width);
+    const x0 = p.side > 0 ? 22 : 512 - 22 - w;
+    g.fillStyle = 'rgba(10,12,15,0.62)'; g.fillRect(x0 - 12, 12, w + 24, 62);
+    g.fillStyle = '#3fd7ea'; g.textBaseline = 'alphabetic'; g.fillText(p.label, x0, 62);
+    g.strokeStyle = '#3fd7ea'; g.lineWidth = 3; g.beginPath();
+    if (p.side > 0) { g.moveTo(2, 80); g.lineTo(x0 + w + 10, 80); } else { g.moveTo(x0 - 10, 80); g.lineTo(510, 80); }
+    g.stroke();
+    const tex = new T.CanvasTexture(c); tex.encoding = T.sRGBEncoding;
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+    sp.scale.set(200 * LK, 37.5 * LK, 1); sp.renderOrder = 20; model.add(sp);
+    const lineGeo = new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3()]);
+    const ln = new T.Line(lineGeo, new T.LineBasicMaterial({ color: CYAN, depthTest: false, transparent: true }));
+    ln.renderOrder = 19; ln.frustumCulled = false; model.add(ln);
+    p.sprite = sp; p.line = ln;
+  }
+  const fontReady = (document.fonts && document.fonts.load) ? document.fonts.load('300 56px "Saira Semi Condensed"').catch(function () {}) : Promise.resolve();
+  fontReady.then(function () { Object.values(parts).forEach(makeLabel); });
+
+  // ---------------------------------------------------------------- state
+  let explode = 0, explodeTarget = 0, labelsOn = true, selected = null, hovered = null;
+  const N = DEF.length;
+  const tmpV = new T.Vector3(), tmpA = new T.Vector3();
+  function ease(t) { return t * t * (3 - 2 * t); }
+  function setTarget(v) { explodeTarget = Math.max(0, Math.min(1, v)); if (reduceMotion) explode = explodeTarget; }
+
+  function applyExplode() {
+    Object.values(parts).forEach(function (p) {
+      const pr = ease(Math.max(0, Math.min(1, (explode - 0.3 * p.order / N) / 0.7)));
+      p.progress = pr;
+      if (!p.manual) p.group.position.copy(p.offset).multiplyScalar(pr);
+      if (!p.sprite) return;
+      const show = labelsOn && !p.manual && ((p.key && explode > 0.55) || p.name === selected || p.name === hovered);
+      p.sprite.visible = p.line.visible = show;
+      if (!show) return;
+      tmpA.copy(p.center).add(p.group.position);
+      tmpV.set(tmpA.x + p.side * 150 * LK, tmpA.y - 60 * LK, tmpA.z + 10 * LK);
+      p.sprite.position.copy(tmpV);
+      const pos = p.line.geometry.attributes.position;
+      pos.setXYZ(0, tmpA.x, tmpA.y, tmpA.z); pos.setXYZ(1, tmpV.x - p.side * 100 * LK, tmpV.y, tmpV.z - 7.5 * LK); pos.needsUpdate = true;
+      const op = (p.name === selected || p.name === hovered) ? 1 : Math.min(1, (explode - 0.55) / 0.3);
+      p.sprite.material.opacity = op; p.line.material.opacity = op * 0.8;
+    });
+  }
+
+  // hover outline
+  const hoverBox = new T.BoxHelper(new T.Object3D(), CYAN); hoverBox.visible = false; hoverBox.material.depthTest = false; hoverBox.renderOrder = 18; scene.add(hoverBox);
+
+  // ---------------------------------------------------------------- UI (2D)
+  const slider = document.getElementById('explode');
+  const nameEl = document.getElementById('partName'), descEl = document.getElementById('partDesc'), hintEl = document.getElementById('partHint');
+  const labelsBtn = document.getElementById('labelsBtn');
+  slider.addEventListener('input', function () { setTarget(slider.value / 100); explode = explodeTarget; });
+  document.getElementById('expandBtn').addEventListener('click', function () { setTarget(1); });
+  document.getElementById('assembleBtn').addEventListener('click', function () { setTarget(0); });
+  document.getElementById('resetBtn').addEventListener('click', resetAll);
+  labelsBtn.addEventListener('click', toggleLabels);
+  window.addEventListener('keydown', function (e) {
+    if (e.target && e.target.tagName === 'INPUT') return;
+    if (e.key === 'e' || e.key === 'E') setTarget(explodeTarget > 0.5 ? 0 : 1);
+  });
+
+  function toggleLabels() {
+    labelsOn = !labelsOn;
+    labelsBtn.textContent = labelsOn ? 'Labels on' : 'Labels off';
+    labelsBtn.setAttribute('aria-pressed', String(labelsOn));
+    drawButtons();
+  }
+  function select(name) {
+    selected = name;
+    const p = name && parts[name];
+    nameEl.textContent = p ? p.label : 'Pick a part';
+    descEl.textContent = p ? p.desc : 'Drag to turn the view, scroll to zoom, and click any part to see what it is.';
+    hintEl.textContent = p ? ('Fusion component: ' + p.name) : 'Press E to expand or assemble.';
+    drawInfo();
+  }
+  function resetAll() {
+    Object.values(parts).forEach(function (p) {
+      if (p.group.parent !== model) model.attach(p.group);
+      p.group.position.copy(p.home.pos); p.group.quaternion.copy(p.home.quat); p.group.scale.copy(p.home.scale);
+      p.manual = false;
+    });
+    controllers.forEach(function (c) { c.userData.held = null; });
+    if (wrapper.parent !== scene) scene.attach(wrapper);
+    wrapper.quaternion.identity(); wrapper.scale.set(1, 1, 1);
+    wrapper.position.set(0, 0, renderer.xr.isPresenting ? -1.6 : 0);
+    explode = explodeTarget = 0; select(null);
+  }
+
+  // ---------------------------------------------------------------- desktop orbit + picking
+  const orbit = { target: new T.Vector3(0.15, 0.42, 0), theta: 0.75, phi: 1.12, radius: 3.4 };
+  function placeCamera() {
+    const o = orbit;
+    camera.position.set(o.target.x + o.radius * Math.sin(o.phi) * Math.sin(o.theta), o.target.y + o.radius * Math.cos(o.phi), o.target.z + o.radius * Math.sin(o.phi) * Math.cos(o.theta));
+    camera.lookAt(o.target);
+  }
+  placeCamera();
+  const raycaster = new T.Raycaster();
+  const pointer = new T.Vector2(-9, -9);
+  let drag = null;
+  const cv = renderer.domElement;
+  cv.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY, moved: 0 }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', function (e) {
+    pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy);
+    drag.x = e.clientX; drag.y = e.clientY;
+    orbit.theta -= dx * 0.006; orbit.phi = Math.max(0.15, Math.min(Math.PI - 0.15, orbit.phi - dy * 0.006)); placeCamera();
+  });
+  cv.addEventListener('pointerup', function () {
+    if (drag && drag.moved < 6) { const h = pickAt(); select(h ? h.part : null); }
+    drag = null;
+  });
+  cv.addEventListener('pointerleave', function () { pointer.set(-9, -9); });
+  cv.addEventListener('wheel', function (e) { e.preventDefault(); orbit.radius = Math.max(0.8, Math.min(8, orbit.radius * (1 + Math.sign(e.deltaY) * 0.08))); placeCamera(); }, { passive: false });
+  function visiblePickables() { return pickables.filter(function (m) { return m.visible; }); }
+  function pickAt() {
+    raycaster.setFromCamera(pointer, camera);
+    const hit = raycaster.intersectObjects(visiblePickables(), false)[0];
+    return hit ? { part: hit.object.userData.part } : null;
+  }
+
+  // ---------------------------------------------------------------- VR panels (only visible in the headset)
+  const vrUI = new T.Group(); vrUI.visible = false; scene.add(vrUI);
+  function panelTexture(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return { c: c, g: c.getContext('2d'), t: t }; }
+  const BTN = [
+    { id: 'expand', text: 'Expand all', act: function () { setTarget(1); } },
+    { id: 'assemble', text: 'Assemble', act: function () { setTarget(0); } },
+    { id: 'labels', text: function () { return labelsOn ? 'Labels on' : 'Labels off'; }, act: toggleLabels },
+    { id: 'reset', text: 'Reset', act: resetAll }
+  ];
+  const buttonMeshes = [];
+  BTN.forEach(function (b, i) {
+    b.tex = panelTexture(384, 128);
+    b.mesh = new T.Mesh(new T.PlaneGeometry(0.21, 0.07), new T.MeshBasicMaterial({ map: b.tex.t, transparent: true }));
+    b.mesh.position.set(0, -i * 0.085, 0); b.mesh.userData.button = b; vrUI.add(b.mesh); buttonMeshes.push(b.mesh);
+  });
+  const btnGroupPos = new T.Vector3(-0.62, 1.32, -0.78);
+  BTN.forEach(function (b) { b.mesh.position.add(btnGroupPos); b.mesh.rotation.y = 0.55; });
+  function drawButtons() {
+    BTN.forEach(function (b) {
+      const g = b.tex.g, hot = b.hot;
+      g.clearRect(0, 0, 384, 128);
+      g.fillStyle = hot ? 'rgba(63,215,234,0.95)' : 'rgba(14,17,21,0.82)'; g.fillRect(0, 0, 384, 128);
+      g.strokeStyle = '#3fd7ea'; g.lineWidth = 4; g.strokeRect(2, 2, 380, 124);
+      g.fillStyle = hot ? '#061114' : '#e8ecef'; g.font = '400 58px ' + FONT; g.textBaseline = 'middle';
+      g.fillText(typeof b.text === 'function' ? b.text() : b.text, 26, 66);
+      b.tex.t.needsUpdate = true;
+    });
+  }
+  const info = panelTexture(768, 420);
+  const infoMesh = new T.Mesh(new T.PlaneGeometry(0.46, 0.2515), new T.MeshBasicMaterial({ map: info.t, transparent: true }));
+  infoMesh.position.set(0.66, 1.42, -0.74); infoMesh.rotation.y = -0.55; vrUI.add(infoMesh);
+  function wrap(g, text, x, y, maxW, lh) {
+    const words = text.split(' '); let line = '';
+    words.forEach(function (w) {
+      const test = line ? line + ' ' + w : w;
+      if (g.measureText(test).width > maxW && line) { g.fillText(line, x, y); line = w; y += lh; } else line = test;
+    });
+    if (line) g.fillText(line, x, y);
+  }
+  function drawInfo() {
+    const g = info.g, p = selected && parts[selected];
+    g.clearRect(0, 0, 768, 420);
+    g.fillStyle = 'rgba(14,17,21,0.82)'; g.fillRect(0, 0, 768, 420);
+    g.fillStyle = '#3fd7ea'; g.fillRect(0, 0, 5, 420);
+    g.font = '300 66px ' + FONT; g.fillStyle = '#3fd7ea'; g.textBaseline = 'alphabetic';
+    g.fillText(p ? p.label : 'VR car assembly', 34, 82);
+    g.font = '400 32px ' + FONT; g.fillStyle = '#e8ecef';
+    wrap(g, p ? p.desc : 'Point at a part and pull the trigger to identify it.', 34, 140, 700, 40);
+    g.font = '400 26px ' + FONT; g.fillStyle = '#8d96a1';
+    const tips = ['Trigger: identify a part, or press a button', 'Grip on a part: pull it out by hand', 'Grip on empty space: move the whole car', 'Thumbstick up/down: expand or assemble'];
+    tips.forEach(function (t, i) { g.fillText(t, 34, 262 + i * 36); });
+    info.t.needsUpdate = true;
+  }
+  fontReady.then(function () { drawButtons(); drawInfo(); });
+
+  // ---------------------------------------------------------------- XR controllers
+  const tmpM = new T.Matrix4();
+  const controllers = [0, 1].map(function (i) {
+    const c = renderer.xr.getController(i);
+    const ray = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(0, 0, 0), new T.Vector3(0, 0, -1)]), new T.LineBasicMaterial({ color: CYAN }));
+    ray.scale.z = 3; c.add(ray); c.userData.ray = ray;
+    c.addEventListener('connected', function (e) { c.userData.source = e.data; });
+    c.addEventListener('disconnected', function () { c.userData.source = null; });
+    c.addEventListener('selectstart', function () { onTrigger(c); });
+    c.addEventListener('squeezestart', function () { onGrip(c); });
+    c.addEventListener('squeezeend', function () { onRelease(c); });
+    scene.add(c);
+    const grip = renderer.xr.getControllerGrip(i);
+    grip.add(new T.Mesh(new T.CylinderGeometry(0.018, 0.022, 0.11, 16), new T.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.6 })));
+    grip.children[0].rotation.x = Math.PI / 2.4;
+    scene.add(grip);
+    return c;
+  });
+  function controllerHit(c) {
+    tmpM.identity().extractRotation(c.matrixWorld);
+    raycaster.ray.origin.setFromMatrixPosition(c.matrixWorld);
+    raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tmpM);
+    const hit = raycaster.intersectObjects(buttonMeshes.concat(visiblePickables()), false)[0];
+    return hit || null;
+  }
+  function onTrigger(c) {
+    const h = controllerHit(c);
+    if (h && h.object.userData.button) { h.object.userData.button.act(); drawButtons(); return; }
+    if (h && h.object.userData.part) { select(h.object.userData.part); return; }
+    setTarget(explodeTarget > 0.5 ? 0 : 1);
+  }
+  function onGrip(c) {
+    const h = controllerHit(c);
+    if (h && h.object.userData.part) {
+      const p = parts[h.object.userData.part];
+      p.manual = true; c.attach(p.group); c.userData.held = p.group; select(p.name);
+    } else {
+      c.attach(wrapper); c.userData.held = wrapper;
+    }
+  }
+  function onRelease(c) {
+    const held = c.userData.held; if (!held) return;
+    if (held === wrapper) scene.attach(wrapper); else model.attach(held);
+    c.userData.held = null;
+  }
+
+  // ---------------------------------------------------------------- VR session
+  const vrBtn = document.getElementById('vrBtn'), vrStatus = document.getElementById('vrStatus');
+  const inFrame = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
+  function frameHint() { return inFrame ? ' If it doesn\u2019t start, <a href="' + location.href + '" target="_blank" rel="noopener">open this page on its own</a> and try again.' : ''; }
+  if (navigator.xr && navigator.xr.isSessionSupported) {
+    navigator.xr.isSessionSupported('immersive-vr').then(function (ok) {
+      if (ok) { vrBtn.hidden = false; vrStatus.innerHTML = 'Headset ready. Stand about a metre and a half back from the car.' + frameHint(); }
+      else vrStatus.textContent = 'No headset found. Open this page in the Meta Quest Browser to step inside.';
+    }).catch(function () { vrStatus.textContent = 'No headset found. Open this page in the Meta Quest Browser to step inside.'; });
+  } else {
+    vrStatus.textContent = 'No headset found. Open this page in the Meta Quest Browser to step inside.';
+  }
+  vrBtn.addEventListener('click', function () {
+    navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] }).then(function (session) {
+      renderer.xr.setReferenceSpaceType('local-floor');
+      return renderer.xr.setSession(session);
+    }).catch(function (err) {
+      vrStatus.innerHTML = 'VR couldn\u2019t start: ' + (err && err.message ? err.message : err) + '.' + frameHint();
+    });
+  });
+  renderer.xr.addEventListener('sessionstart', function () {
+    wrapper.position.set(0, 0, -1.6); vrUI.visible = true; drawButtons(); drawInfo();
+  });
+  renderer.xr.addEventListener('sessionend', function () {
+    controllers.forEach(onRelease);
+    wrapper.position.set(0, 0, 0); wrapper.quaternion.identity(); vrUI.visible = false; placeCamera();
+  });
+
+  // ---------------------------------------------------------------- loop
+  window.addEventListener('resize', function () {
+    camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+  let last = performance.now();
+  renderer.setAnimationLoop(function () {
+    const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+    let hov = null;
+    if (renderer.xr.isPresenting) {
+      BTN.forEach(function (b) { b.wasHot = b.hot; b.hot = false; });
+      controllers.forEach(function (c) {
+        const src = c.userData.source;
+        if (src && src.gamepad) {
+          const ax = src.gamepad.axes, y = ax.length > 3 ? ax[3] : (ax[1] || 0), x = ax.length > 2 ? ax[2] : (ax[0] || 0);
+          if (Math.abs(y) > 0.15) { setTarget(explode - y * dt * 0.9); explode = explodeTarget; }
+          if (Math.abs(x) > 0.3 && !c.userData.held) wrapper.rotation.y -= x * dt * 1.4;
+        }
+        const h = c.userData.held ? null : controllerHit(c);
+        c.userData.ray.scale.z = h ? h.distance : 3;
+        if (h && h.object.userData.button) h.object.userData.button.hot = true;
+        else if (h && h.object.userData.part && !hov) hov = h.object.userData.part;
+      });
+      if (BTN.some(function (b) { return b.hot !== b.wasHot; })) drawButtons();
+    } else if (!drag) {
+      const h = pickAt(); hov = h ? h.part : null;
+      cv.style.cursor = hov ? 'pointer' : 'grab';
+    }
+    hovered = hov;
+    if (hov) { hoverBox.setFromObject(parts[hov].group); hoverBox.visible = true; } else hoverBox.visible = false;
+    if (!reduceMotion) explode += (explodeTarget - explode) * Math.min(1, dt * 3.2);
+    if (Math.abs(explodeTarget - explode) < 0.0005) explode = explodeTarget;
+    if (document.activeElement !== slider) slider.value = Math.round(explode * 100);
+    applyExplode();
+    renderer.render(scene, camera);
+  });
+})();
+</script>
+</body>
+</html>

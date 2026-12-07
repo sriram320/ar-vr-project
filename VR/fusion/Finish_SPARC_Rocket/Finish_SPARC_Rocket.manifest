@@ -1,0 +1,10 @@
+{
+	"autodeskProduct": "Fusion",
+	"type": "script",
+	"author": "Sriram Kundapur",
+	"description": {
+		"": "Finds or rebuilds the SPARC rocket, fixes the nosecone slider, checks everything and saves it to the SPARC Rocket VR project."
+	},
+	"supportedOS": "windows|mac",
+	"editEnabled": true
+}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AR / VR projects — Sriram Kundapur</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #0e1013; color: #e8ecef;
+         font-family: "Saira Semi Condensed", "Segoe UI", Arial, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 56px 24px 48px; }
+  h1 { font-weight: 600; font-size: clamp(34px, 5vw, 52px); line-height: 1.05; margin: 0 0 8px; }
+  .lead { color: #9aa3ad; font-size: 19px; margin: 0 0 36px; max-width: 62ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+  .card { background: #161a1f; border-radius: 16px; padding: 24px 24px 22px; }
+  .tag { font-size: 14px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; }
+  .ar .tag { color: #ff9a3c; } .vr .tag { color: #3fd7ea; }
+  .card h2 { font-weight: 400; font-size: 28px; margin: 6px 0 8px; }
+  .card p { color: #b5bcc4; margin: 0 0 18px; line-height: 1.45; font-size: 16px; }
+  .links { display: flex; flex-wrap: wrap; gap: 10px; }
+  a.btn { text-decoration: none; color: #e8ecef; border: 1px solid #3a4049; border-radius: 9px; padding: 9px 14px 10px; font-size: 16px; }
+  .ar a.btn.primary { background: #ff9a3c; border-color: #ff9a3c; color: #1a0e02; font-weight: 600; }
+  .vr a.btn.primary { background: #3fd7ea; border-color: #3fd7ea; color: #061114; font-weight: 600; }
+  a.btn:focus-visible { outline: 2px solid #e8ecef; outline-offset: 2px; }
+  footer { margin-top: 36px; color: #7d8691; font-size: 15px; }
+  footer a { color: #b5bcc4; }
+</style>
+</head>
+<body>
+<main>
+  <h1>AR / VR projects</h1>
+  <p class="lead">Augmented and Virtual Reality (B19CS7041) · Sriram Kundapur, R23EA122, AIML B · REVA University. Everything runs in the browser with WebXR — no app install.</p>
+  <div class="grid">
+    <section class="card ar">
+      <div class="tag">AR project</div>
+      <h2>SPARC rocket in AR</h2>
+      <p>Stand the 30-part SPARC rocket on your floor or desk, pull it apart and tap any part to identify it. Markerless WebXR AR on Android, or marker mode with the printed Hiro marker on any phone.</p>
+      <div class="links">
+        <a class="btn primary" href="AR/">Markerless AR</a>
+        <a class="btn" href="AR/marker.html">Marker AR</a>
+        <a class="btn" href="AR/markers/hiro.png">Hiro marker</a>
+      </div>
+    </section>
+    <section class="card vr">
+      <div class="tag">VR project</div>
+      <h2>VR car assembly + SPARC rocket</h2>
+      <p>Two explodable assemblies modelled in Fusion 360, viewed in VR on a Meta Quest: grab parts with the controllers, expand and assemble, and read what each part does.</p>
+      <div class="links">
+        <a class="btn primary" href="VR/car-assembly/">VR car assembly</a>
+        <a class="btn primary" href="VR/sparc-rocket/">SPARC rocket VR</a>
+      </div>
+    </section>
+  </div>
+  <footer>Source: <a href="https://github.com/sriram320/ar-vr-project">github.com/sriram320/ar-vr-project</a></footer>
+</main>
+</body>
+</html>

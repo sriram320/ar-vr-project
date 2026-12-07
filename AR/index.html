@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SPARC rocket — AR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --panel: rgba(14, 17, 21, .82);
+    --ink: #e8ecef;
+    --muted: #9aa3ad;
+    --accent: #ff9a3c;
+    --hair: rgba(255, 154, 60, .55);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    overflow: hidden; background: #0e1013; color: var(--ink);
+    font-family: "Saira Semi Condensed", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #overlay { position: fixed; inset: 0; pointer-events: none; }
+  #overlay > * { pointer-events: auto; }
+
+  .rail {
+    position: absolute; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    max-width: 420px; background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    padding: 14px 16px 16px; border-radius: 14px;
+  }
+  .rail h1 { font-size: 24px; line-height: 1.05; font-weight: 600; margin: 0 0 2px; }
+  .rail p { margin: 0 0 10px; color: var(--muted); font-size: 15px; line-height: 1.35; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  label.slider { display: block; font-size: 14px; color: var(--muted); margin: 2px 0 4px; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0 0 10px; }
+  button, a.btn {
+    font: 400 16px/1 "Saira Semi Condensed", "Segoe UI", Arial, sans-serif; text-decoration: none;
+    color: var(--ink); background: transparent; border: 1px solid var(--hair); border-radius: 9px;
+    padding: 9px 13px 10px; cursor: pointer; display: inline-block;
+  }
+  button.primary, a.primary { background: var(--accent); color: #1a0e02; border-color: var(--accent); font-weight: 600; }
+  button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button[hidden], .ar-only[hidden], .preview-only[hidden] { display: none; }
+  #arBtn { margin-top: 10px; width: 100%; padding: 12px 14px 13px; font-size: 18px; }
+  #status { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+  #status a { color: var(--accent); }
+
+  .info {
+    position: absolute; left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top, 0px));
+    max-width: 420px; background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    padding: 10px 14px 12px; border-radius: 14px;
+  }
+  .info h2 { margin: 0; font-weight: 300; font-size: 26px; line-height: 1.1; color: var(--accent); }
+  .info p { margin: 4px 0 0; font-size: 15px; line-height: 1.38; }
+  .info small { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
+  @media (min-width: 900px) {
+    .rail { left: 16px; right: auto; width: 360px; bottom: 16px; }
+    .info { left: auto; right: 16px; top: auto; bottom: 16px; width: 360px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<div id="overlay">
+  <aside class="info" aria-live="polite">
+    <h2 id="partName">SPARC rocket in AR</h2>
+    <p id="partDesc">Place the 30-part SPARC rocket in your room, expand it, and tap any part to see what it is.</p>
+    <small id="partHint">Same parts and dimensions as the Fusion 360 model.</small>
+  </aside>
+
+  <section class="rail" aria-label="Controls">
+    <h1 class="preview-only">SPARC rocket · AR</h1>
+    <p class="preview-only">This is the 3D preview. Start AR on a phone to stand the rocket on your floor or desk.</p>
+    <label class="slider" for="explode">Expand</label>
+    <input id="explode" type="range" min="0" max="100" value="0">
+    <div class="row">
+      <button id="expandBtn" class="primary">Expand all</button>
+      <button id="assembleBtn">Assemble</button>
+      <button id="labelsBtn" aria-pressed="true">Labels on</button>
+      <button id="sizeBtn" class="ar-only" hidden>Life size</button>
+      <button id="rotLBtn" class="ar-only" hidden aria-label="Rotate left">⟲</button>
+      <button id="rotRBtn" class="ar-only" hidden aria-label="Rotate right">⟳</button>
+      <button id="moveBtn" class="ar-only" hidden>Move</button>
+      <button id="exitBtn" class="ar-only" hidden>Exit AR</button>
+    </div>
+    <button id="arBtn" class="primary preview-only" hidden>Start AR</button>
+    <p id="status" class="preview-only">Checking for AR support…</p>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/sparc-rocket-model.js"></script>
+<script>
+(function () {
+  'use strict';
+  const T = THREE;
+  const ACCENT = 0xff9a3c;
+  const TABLE = 0.3, LIFE = 1.0;          // tabletop = 34 cm tall rocket, life size = 1.12 m
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------------------------------------------------------------- renderer / scene
+  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputEncoding = T.sRGBEncoding;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.xr.enabled = true;
+  document.getElementById('stage').appendChild(renderer.domElement);
+
+  const scene = new T.Scene();
+  const BG = new T.Color(0x0e1013);
+  scene.background = BG;
+  const camera = new T.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.01, 40);
+
+  scene.add(new T.HemisphereLight(0xf2f4f7, 0x3a3530, 0.85));
+  const sun = new T.DirectionalLight(0xffffff, 1.2);
+  const SUN_OFFSET = new T.Vector3(0.8, 2.2, 1.2);
+  sun.position.copy(SUN_OFFSET); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 0.1, far: 6 });
+  scene.add(sun); scene.add(sun.target);
+
+  // preview-only floor grid
+  const grid = new T.GridHelper(4, 32, 0x2a2f36, 0x171a1f); scene.add(grid);
+
+  // anchor = where the rocket stands (hit-test pose); wrapper = size + spin
+  const anchor = new T.Group(); scene.add(anchor);
+  const wrapper = new T.Group(); anchor.add(wrapper);
+  const rocket = SparcRocket.create(T, { labelScale: 1.6 });
+  wrapper.add(rocket.model);
+  rocket.pickables.forEach(function (m) { m.castShadow = true; });
+
+  // contact shadow on the real floor/table
+  const shadowPlane = new T.Mesh(new T.PlaneGeometry(3, 3), new T.ShadowMaterial({ opacity: 0.28 }));
+  shadowPlane.rotation.x = -Math.PI / 2; shadowPlane.receiveShadow = true; anchor.add(shadowPlane);
+
+  // reticle for surface detection
+  const reticle = new T.Mesh(new T.RingGeometry(0.07, 0.09, 40).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ color: ACCENT }));
+  reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
+
+  const hoverBox = new T.BoxHelper(new T.Object3D(), ACCENT);
+  hoverBox.visible = false; hoverBox.material.depthTest = false; hoverBox.renderOrder = 18; scene.add(hoverBox);
+
+  // ---------------------------------------------------------------- state + UI
+  let explode = 0, target = 0, labelsOn = true, scale = TABLE, placed = false, moving = false;
+  const el = function (id) { return document.getElementById(id); };
+  const slider = el('explode'), nameEl = el('partName'), descEl = el('partDesc'), hintEl = el('partHint');
+  function setTarget(v) { target = Math.max(0, Math.min(1, v)); if (reduceMotion) explode = target; }
+  slider.addEventListener('input', function () { setTarget(slider.value / 100); explode = target; });
+  el('expandBtn').addEventListener('click', function () { setTarget(1); });
+  el('assembleBtn').addEventListener('click', function () { setTarget(0); });
+  el('labelsBtn').addEventListener('click', function () {
+    labelsOn = !labelsOn; rocket.setLabels(labelsOn);
+    this.textContent = labelsOn ? 'Labels on' : 'Labels off'; this.setAttribute('aria-pressed', String(labelsOn));
+  });
+  el('sizeBtn').addEventListener('click', function () {
+    scale = scale === TABLE ? LIFE : TABLE; applyScale();
+    this.textContent = scale === TABLE ? 'Life size' : 'Tabletop';
+  });
+  el('rotLBtn').addEventListener('click', function () { wrapper.rotation.y += Math.PI / 8; });
+  el('rotRBtn').addEventListener('click', function () { wrapper.rotation.y -= Math.PI / 8; });
+  el('moveBtn').addEventListener('click', function () { moving = true; anchor.visible = false; hint('Point at the floor or a table, then tap to place the rocket again.'); });
+  el('exitBtn').addEventListener('click', function () { const s = renderer.xr.getSession(); if (s) s.end(); });
+  window.addEventListener('keydown', function (e) {
+    if (e.target && e.target.tagName === 'INPUT') return;
+    if (e.key === 'e' || e.key === 'E') setTarget(target > 0.5 ? 0 : 1);
+  });
+  function applyScale() { wrapper.scale.setScalar(scale); }
+  function hint(t) { hintEl.textContent = t; }
+  function select(p) {
+    rocket.select(p ? p.name : null);
+    nameEl.textContent = p ? p.label : 'SPARC rocket in AR';
+    descEl.textContent = p ? p.desc : (placed ? 'Tap any part to identify it. Use Expand to pull the rocket apart.' : 'Place the 30-part SPARC rocket in your room, expand it, and tap any part to see what it is.');
+    hintEl.textContent = p ? 'Fusion component: ' + p.name : (renderer.xr.isPresenting ? (placed ? 'Tap a part to identify it.' : 'Move your phone slowly until the ring appears, then tap.') : 'Same parts and dimensions as the Fusion 360 model.');
+  }
+  // keep XR "select" from firing when the user taps the on-screen controls
+  el('overlay').addEventListener('beforexrselect', function (e) { if (e.target !== el('overlay')) e.preventDefault(); });
+
+  // ---------------------------------------------------------------- desktop preview: orbit + click to identify
+  const orbit = { target: new T.Vector3(0.05, 0.6, 0), theta: 0.55, phi: 1.22, radius: 2.0 };
+  function placeCamera() {
+    const o = orbit;
+    camera.position.set(o.target.x + o.radius * Math.sin(o.phi) * Math.sin(o.theta), o.target.y + o.radius * Math.cos(o.phi), o.target.z + o.radius * Math.sin(o.phi) * Math.cos(o.theta));
+    camera.lookAt(o.target);
+  }
+  wrapper.scale.setScalar(1); placeCamera();
+  const raycaster = new T.Raycaster(), pointer = new T.Vector2(-9, -9);
+  let drag = null;
+  const cv = renderer.domElement;
+  cv.addEventListener('pointerdown', function (e) { if (renderer.xr.isPresenting) return; drag = { x: e.clientX, y: e.clientY, moved: 0 }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', function (e) {
+    pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy);
+    drag.x = e.clientX; drag.y = e.clientY;
+    orbit.theta -= dx * 0.006; orbit.phi = Math.max(0.15, Math.min(Math.PI - 0.15, orbit.phi - dy * 0.006)); placeCamera();
+  });
+  cv.addEventListener('pointerup', function () {
+    if (drag && drag.moved < 6) { raycaster.setFromCamera(pointer, camera); select(rocket.partAt(raycaster)); }
+    drag = null;
+  });
+  cv.addEventListener('wheel', function (e) { e.preventDefault(); orbit.radius = Math.max(0.5, Math.min(6, orbit.radius * (1 + Math.sign(e.deltaY) * 0.08))); placeCamera(); }, { passive: false });
+
+  // ---------------------------------------------------------------- WebXR AR session
+  const arBtn = el('arBtn'), status = el('status');
+  const inFrame = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
+  const markerLink = ' No AR here? Try <a href="marker.html">marker mode</a> with the printed Hiro marker.';
+  function noAR(msg) { status.innerHTML = msg + markerLink; }
+  if (navigator.xr && navigator.xr.isSessionSupported) {
+    navigator.xr.isSessionSupported('immersive-ar').then(function (ok) {
+      if (ok) { arBtn.hidden = false; status.innerHTML = 'AR ready. Tap Start AR, then point the camera at the floor.' + (inFrame ? ' If it doesn’t start, <a href="' + location.href + '" target="_blank" rel="noopener">open this page on its own</a>.' : ''); }
+      else noAR('This device can’t run WebXR AR. Use Chrome on an ARCore Android phone or a Meta Quest 3.');
+    }).catch(function () { noAR('This device can’t run WebXR AR.'); });
+  } else {
+    noAR('This browser has no WebXR. Use Chrome on an ARCore Android phone or a Meta Quest 3.');
+  }
+
+  let hitSource = null, hitPending = false;
+  arBtn.addEventListener('click', function () {
+    navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay', 'local-floor'],
+      domOverlay: { root: el('overlay') }
+    }).then(function (session) {
+      renderer.xr.setReferenceSpaceType('local');
+      return renderer.xr.setSession(session);
+    }).catch(function (err) { status.innerHTML = 'AR couldn’t start: ' + (err && err.message ? err.message : err) + '.' + markerLink; });
+  });
+
+  function setMode(ar) {
+    document.querySelectorAll('.ar-only').forEach(function (n) { n.hidden = !ar; });
+    document.querySelectorAll('.preview-only').forEach(function (n) { n.hidden = ar; });
+    if (!ar) arBtn.hidden = !(navigator.xr);
+  }
+  renderer.xr.addEventListener('sessionstart', function () {
+    setMode(true);
+    scene.background = null; grid.visible = false;
+    placed = false; moving = true; anchor.visible = false;
+    scale = TABLE; applyScale(); el('sizeBtn').textContent = 'Life size';
+    hitSource = null; hitPending = false;
+    select(null);
+  });
+  renderer.xr.addEventListener('sessionend', function () {
+    setMode(false);
+    scene.background = BG; grid.visible = true; reticle.visible = false;
+    if (hitSource) { hitSource.cancel(); hitSource = null; }
+    anchor.position.set(0, 0, 0); anchor.quaternion.identity(); anchor.visible = true;
+    wrapper.rotation.set(0, 0, 0); wrapper.scale.setScalar(1);
+    placed = false; moving = false; placeCamera(); select(null);
+    arBtn.hidden = false;
+  });
+
+  // tap in AR: place on the reticle, or identify a part
+  const ctrl = renderer.xr.getController(0);
+  scene.add(ctrl);
+  const tmpM = new T.Matrix4();
+  ctrl.addEventListener('select', function () {
+    if (moving) {
+      if (!reticle.visible) return;
+      reticle.matrix.decompose(anchor.position, anchor.quaternion, new T.Vector3());
+      // stand the rocket upright whatever the surface tilt reports
+      const e = new T.Euler().setFromQuaternion(anchor.quaternion, 'YXZ'); anchor.quaternion.setFromEuler(new T.Euler(0, e.y, 0));
+      anchor.visible = true; placed = true; moving = false; reticle.visible = false;
+      select(null);
+      return;
+    }
+    tmpM.identity().extractRotation(ctrl.matrixWorld);
+    raycaster.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);
+    raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tmpM);
+    const p = rocket.partAt(raycaster);
+    select(p);
+  });
+
+  // ---------------------------------------------------------------- loop
+  window.addEventListener('resize', function () {
+    camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+  let last = performance.now();
+  renderer.setAnimationLoop(function (time, frame) {
+    const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+
+    if (frame && renderer.xr.isPresenting) {
+      const session = renderer.xr.getSession(), ref = renderer.xr.getReferenceSpace();
+      if (!hitSource && !hitPending) {
+        hitPending = true;
+        session.requestReferenceSpace('viewer').then(function (vs) {
+          return session.requestHitTestSource({ space: vs });
+        }).then(function (src) { hitSource = src; }).catch(function () { hint('This device did not allow surface detection.'); });
+      }
+      if (hitSource && moving) {
+        const hits = frame.getHitTestResults(hitSource);
+        if (hits.length) { reticle.visible = true; reticle.matrix.fromArray(hits[0].getPose(ref).transform.matrix); }
+        else reticle.visible = false;
+      }
+    } else if (!drag) {
+      raycaster.setFromCamera(pointer, camera);
+      const h = rocket.partAt(raycaster);
+      rocket.hover(h ? h.name : null);
+      cv.style.cursor = h ? 'pointer' : 'grab';
+    }
+    // keep the shadow-casting light over the rocket wherever it was placed
+    sun.target.position.copy(anchor.position); sun.position.copy(anchor.position).add(SUN_OFFSET);
+    const hov = rocket.state.hovered || rocket.state.selected;
+    if (hov && anchor.visible) { hoverBox.setFromObject(rocket.parts[hov].group); hoverBox.visible = true; } else hoverBox.visible = false;
+
+    if (!reduceMotion) explode += (target - explode) * Math.min(1, dt * 3.2);
+    if (Math.abs(target - explode) < 0.0005) explode = target;
+    if (document.activeElement !== slider) slider.value = Math.round(explode * 100);
+    rocket.setExplode(explode); rocket.update();
+    renderer.render(scene, camera);
+  });
+})();
+</script>
+</body>
+</html>

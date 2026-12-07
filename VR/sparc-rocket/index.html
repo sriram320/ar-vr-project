@@ -1,0 +1,651 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SPARC rocket — VR exploded view</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --void: #0e1013;
+    --panel: rgba(246, 248, 250, .88);
+    --ink: #14181d;
+    --muted: #56606b;
+    --accent: #0a8597;
+    --hair: rgba(10, 133, 151, .55);
+    --track: #c9d2da;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --panel: rgba(14, 17, 21, .80);
+      --ink: #e8ecef;
+      --muted: #8d96a1;
+      --accent: #3fd7ea;
+      --hair: rgba(63, 215, 234, .5);
+      --track: #2b3038;
+    }
+  }
+  :root[data-theme="dark"] {
+    --panel: rgba(14, 17, 21, .80);
+    --ink: #e8ecef;
+    --muted: #8d96a1;
+    --accent: #3fd7ea;
+    --hair: rgba(63, 215, 234, .5);
+    --track: #2b3038;
+  }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); height: 100%; }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    height: 100%; margin: 0; overflow: hidden; background: var(--void);
+    font-family: "Saira Semi Condensed", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+  }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+  .rail {
+    position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    width: min(300px, calc(100vw - 32px));
+    background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-left: 2px solid var(--accent); padding: 16px 18px 18px;
+  }
+  .rail h1 { font-size: 26px; line-height: 1.05; font-weight: 600; margin: 0 0 2px; letter-spacing: .01em; }
+  .rail p { margin: 0 0 14px; color: var(--muted); font-size: 15px; line-height: 1.35; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  label.slider { display: block; font-size: 14px; color: var(--muted); margin: 4px 0 6px; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0 0 14px; }
+  button {
+    font: 400 16px/1 "Saira Semi Condensed", "Segoe UI", Arial, sans-serif;
+    color: var(--ink); background: transparent; border: 1px solid var(--hair);
+    padding: 9px 14px 10px; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #061114; border-color: var(--accent); font-weight: 600; }
+  button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #vrBtn { margin-top: 12px; width: 100%; padding: 12px 14px 13px; font-size: 18px; }
+  #vrBtn[hidden] { display: none; }
+  #vrStatus { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+  #vrStatus a { color: var(--accent); }
+
+  .info {
+    position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    width: min(340px, calc(100vw - 32px));
+    border-left: 2px solid var(--accent);
+    background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 12px 16px 14px 16px;
+  }
+  .info h2 { margin: 0; font-weight: 300; font-size: 30px; line-height: 1.1; color: var(--accent); }
+  .info p { margin: 4px 0 0; font-size: 15px; line-height: 1.4; max-width: 60ch; }
+  .info small { display: block; margin-top: 6px; color: var(--muted); font-size: 13px; }
+  @media (max-width: 720px) {
+    .info { top: calc(12px + env(safe-area-inset-top, 0px)); bottom: auto; left: 16px; right: 16px; width: auto; }
+    .rail { width: auto; right: 16px; }
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<section class="rail" aria-label="Controls">
+  <h1>SPARC rocket</h1>
+  <p>Pull the rocket apart here, or put on your Quest and do it with your hands.</p>
+  <label class="slider" for="explode">Expand</label>
+  <input id="explode" type="range" min="0" max="100" value="0">
+  <div class="row">
+    <button id="expandBtn" class="primary">Expand all</button>
+    <button id="assembleBtn">Assemble</button>
+    <button id="labelsBtn" aria-pressed="true">Labels on</button>
+    <button id="resetBtn">Reset</button>
+  </div>
+  <button id="vrBtn" class="primary" hidden>Enter VR</button>
+  <p id="vrStatus">Checking for a VR headset…</p>
+</section>
+
+<aside class="info" aria-live="polite">
+  <h2 id="partName">Pick a part</h2>
+  <p id="partDesc">Drag to turn the view, scroll to zoom, and click any part to see what it is.</p>
+  <small id="partHint">Press E to expand or assemble.</small>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  const T = THREE;
+  const CYAN = 0x3fd7ea;
+  const FONT = '"Saira Semi Condensed", "Segoe UI", Arial, sans-serif';
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------------------------------------------------------------- renderer / scene
+  const stage = document.getElementById('stage');
+  const renderer = new T.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputEncoding = T.sRGBEncoding;
+  renderer.xr.enabled = true;
+  stage.appendChild(renderer.domElement);
+
+  const scene = new T.Scene();
+  scene.background = new T.Color(0x0e1013);
+  const camera = new T.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.01, 60);
+
+  scene.add(new T.HemisphereLight(0xe3ecf4, 0x15181c, 0.7));
+  const key = new T.DirectionalLight(0xffffff, 1.35); key.position.set(2.2, 4, 3); scene.add(key);
+  const rim = new T.DirectionalLight(0x9cc8ff, 0.55); rim.position.set(-3, 2.5, -2.5); scene.add(rim);
+
+  // grid room, echoing the render's studio
+  const floor = new T.GridHelper(8, 32, 0x1d2228, 0x121519); scene.add(floor);
+  const back = new T.GridHelper(8, 32, 0x171b20, 0x0f1114); back.rotation.x = Math.PI / 2; back.position.set(0, 4, -3.2); scene.add(back);
+  const side = new T.GridHelper(8, 32, 0x171b20, 0x0f1114); side.rotation.z = Math.PI / 2; side.position.set(-3.2, 4, 0); scene.add(side);
+
+  // wrapper = what you grab in VR; model = Fusion coordinates (mm, Z up)
+  const wrapper = new T.Group(); scene.add(wrapper);
+  const model = new T.Group(); model.scale.setScalar(0.001); model.rotation.x = -Math.PI / 2; wrapper.add(model);
+
+  // ---------------------------------------------------------------- materials
+  function std(color, metal, rough, extra) {
+    return new T.MeshStandardMaterial(Object.assign({ color: color, metalness: metal, roughness: rough, side: T.DoubleSide }, extra || {}));
+  }
+  function gingham() {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d');
+    g.fillStyle = '#f7f3ef'; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = 'rgba(196,32,44,0.55)';
+    for (let i = 0; i < 4; i++) { g.fillRect(i * 16, 0, 8, 64); g.fillRect(0, i * 16, 64, 8); }
+    const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(10, 4); t.encoding = T.sRGBEncoding;
+    return t;
+  }
+  const M = {
+    nose: std(0xf1f2f3, 0, 0.25), air: std(0x0b0c0e, 0.35, 0.22), fast: std(0x2a2d31, 0.7, 0.4),
+    copper: std(0xb8693f, 0.75, 0.35), clear: std(0xcfe9ff, 0, 0.08, { transparent: true, opacity: 0.22, depthWrite: false }),
+    pcb: std(0x1d7f3a, 0.1, 0.5), blue: std(0x2443b8, 0.1, 0.4), chip: std(0x101010, 0.2, 0.5),
+    yellow: std(0xe0b52a, 0.1, 0.4), gold: std(0xd9b04a, 0.9, 0.25), brass: std(0xc9a14a, 0.85, 0.3),
+    cord: std(0xc9b994, 0, 0.9), white: std(0xf4f4f2, 0, 0.35), nylon: std(0xecebe4, 0, 0.6),
+    alu: std(0xb7bcc2, 0.85, 0.32), prop: std(0xc9ad7f, 0, 0.85), graph: std(0x1c1d1f, 0.3, 0.55),
+    mmt: std(0x3b3e43, 0.2, 0.5), chute: std(0xffffff, 0, 0.9, { map: gingham() })
+  };
+
+  // ---------------------------------------------------------------- parts table
+  // [component name, label, description, exploded offset (mm, Fusion XYZ), label side, show label in exploded view]
+  const DEF = [
+    ['Nosecone', 'Nosecone', 'Tangent-ogive nose cone, 60 mm diameter, with a 54 mm shoulder that slides into the upper airframe.', [0, 0, 185], -1, true],
+    ['Parachute', 'Parachute', 'Main recovery parachute, packed above the avionics bay and pushed out at apogee.', [0, 0, 379], 1, true],
+    ['Eye_Bolt', 'Eye bolt', 'Brass eye bolt: the shock-cord anchor on the recovery bulkhead.', [0, 0, 345], -1, true],
+    ['Recovery_Bulkhead', 'Recovery bulkhead', 'Forward copper bulkhead that closes the avionics bay, held by six radial screws.', [0, 0, 320], 1, true],
+    ['Flight_Computer_Board', 'Flight computer', 'Flight computer PCB with barometer and IMU modules.', [0, 0, 300], 1, true],
+    ['Arming_Switch_Board', 'Arming switch', 'Arming switch board on nylon standoffs behind the flight computer.', [0, -40, 300], -1, true],
+    ['XT60_Connector_1', 'XT60 connector', 'XT60 power connector mounted on the power bulkhead.', [-25, 0, 272], -1, true],
+    ['XT60_Connector_2', 'XT60 connector', 'XT60 power connector mounted on the power bulkhead.', [25, 0, 272], 1, false],
+    ['Power_Bulkhead', 'Power bulkhead', 'Middle bulkhead between the two electronics sleds; carries the XT60s.', [0, 0, 245], 1, false],
+    ['Telemetry_Board', 'Telemetry board', 'Telemetry PCB with radio and GPS modules and a whip antenna.', [0, 0, 220], 1, true],
+    ['Avionics_Aft_Bulkhead', 'Avionics bulkhead', 'Aft copper bulkhead of the avionics bay.', [0, 0, 198], -1, false],
+    ['Coupler_Tube', 'Coupler tube', 'Clear coupler that joins the two airframe halves and houses the avionics.', [-110, 0, 230], -1, true],
+    ['Upper_Airframe', 'Upper airframe', 'Upper body tube, 60 mm diameter. Holds the parachute and the nose shoulder.', [200, 0, 220], 1, true],
+    ['Lower_Airframe', 'Lower airframe', 'Lower body tube carrying the fin can and the motor mount.', [200, 0, 140], 1, true],
+    ['Fin_Collar_Fwd', 'Fin collar', 'Bolted forward collar that clamps the four fins.', [200, 0, 300], 1, false],
+    ['Fin_Collar_Aft', 'Fin collar', 'Bolted aft collar that clamps the four fins.', [200, 0, 70], 1, false],
+    ['Fin_1', 'Fin', 'Swept trapezoidal fin, 3 mm thick, 62 mm span.', null, 1, true],
+    ['Fin_2', 'Fin', 'Swept trapezoidal fin, 3 mm thick, 62 mm span.', null, 1, false],
+    ['Fin_3', 'Fin', 'Swept trapezoidal fin, 3 mm thick, 62 mm span.', null, 1, false],
+    ['Fin_4', 'Fin', 'Swept trapezoidal fin, 3 mm thick, 62 mm span.', null, 1, false],
+    ['Motor_Mount_Tube', 'Motor mount tube', 'Inner tube that holds the motor on the rocket axis.', [-180, 0, 150], -1, true],
+    ['Centering_Ring_Fwd', 'Centering ring', 'Copper centering ring between the motor tube and the airframe.', [-180, 0, 190], -1, false],
+    ['Centering_Ring_Aft', 'Centering ring', 'Copper centering ring between the motor tube and the airframe.', [-180, 0, 110], -1, false],
+    ['Motor_Retainer', 'Motor retainer', 'Cap that locks the motor into its mount.', [0, 0, 54], 1, false],
+    ['Forward_Closure', 'Forward closure', 'Bolted forward closure of the solid motor.', [0, 0, 156], -1, true],
+    ['Propellant_Grain_2', 'Propellant grain', 'BATES propellant grain, 33 mm diameter with a 12 mm core.', [0, 0, 133], 1, true],
+    ['Propellant_Grain_1', 'Propellant grain', 'BATES propellant grain, 33 mm diameter with a 12 mm core.', [0, 0, 110], 1, false],
+    ['Motor_Casing', 'Motor casing', 'Aluminium motor casing, 38 mm diameter.', [-110, 0, 150], -1, true],
+    ['Aft_Closure', 'Aft closure', 'Bolted aft closure that seats the nozzle.', [0, 0, 88], -1, true],
+    ['Nozzle', 'Nozzle', 'Graphite converging–diverging nozzle.', [0, 0, 0], 1, true]
+  ];
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2;
+    DEF.find(d => d[0] === 'Fin_' + (k + 1))[3] = [200 + 45 * Math.cos(a), 45 * Math.sin(a), 140];
+  }
+
+  const parts = {};
+  const pickables = [];
+  DEF.forEach(function (d, i) {
+    const g = new T.Group(); g.name = d[0]; model.add(g);
+    parts[d[0]] = { name: d[0], group: g, label: d[1], desc: d[2], offset: new T.Vector3(d[3][0], d[3][1], d[3][2]),
+                    side: d[4], key: d[5], order: i, manual: false };
+  });
+
+  // ---------------------------------------------------------------- geometry helpers (Fusion mm, Z up)
+  function add(g, geo, mat, setup) {
+    const m = new T.Mesh(geo, mat); if (setup) setup(m);
+    m.userData.part = g.name; g.add(m); pickables.push(m); return m;
+  }
+  function cylZ(g, z0, z1, r, mat, x, y, seg) {
+    return add(g, new T.CylinderGeometry(r, r, z1 - z0, seg || 40), mat, function (m) { m.rotation.x = Math.PI / 2; m.position.set(x || 0, y || 0, (z0 + z1) / 2); });
+  }
+  function coneZ(g, z0, r0, z1, r1, mat) {
+    return add(g, new T.CylinderGeometry(r1, r0, z1 - z0, 40), mat, function (m) { m.rotation.x = Math.PI / 2; m.position.z = (z0 + z1) / 2; });
+  }
+  function tube(g, z0, z1, ro, ri, mat) {
+    const h = z1 - z0, zc = (z0 + z1) / 2;
+    add(g, new T.CylinderGeometry(ro, ro, h, 48, 1, true), mat, function (m) { m.rotation.x = Math.PI / 2; m.position.z = zc; });
+    add(g, new T.CylinderGeometry(ri, ri, h, 48, 1, true), mat, function (m) { m.rotation.x = Math.PI / 2; m.position.z = zc; });
+    add(g, new T.RingGeometry(ri, ro, 48), mat, function (m) { m.position.z = z0; });
+    add(g, new T.RingGeometry(ri, ro, 48), mat, function (m) { m.position.z = z1; });
+  }
+  function box(g, x0, x1, y0, y1, z0, z1, mat) {
+    return add(g, new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat, function (m) { m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); });
+  }
+  const pinGeo = {};
+  function pins(g, z, r0, r1, rad, n, start, mat) {
+    const keyG = [r1 - r0, rad].join('_');
+    if (!pinGeo[keyG]) pinGeo[keyG] = new T.CylinderGeometry(rad, rad, r1 - r0, 12);
+    const rm = (r0 + r1) / 2;
+    for (let k = 0; k < n; k++) {
+      const a = (start + k * 360 / n) * Math.PI / 180;
+      add(g, pinGeo[keyG], mat, function (m) { m.rotation.z = a - Math.PI / 2; m.position.set(rm * Math.cos(a), rm * Math.sin(a), z); });
+    }
+  }
+  function lathe(g, pts, mat, z, segs) {
+    const v = pts.map(function (p) { return new T.Vector2(p[0], p[1]); });
+    return add(g, new T.LatheGeometry(v, segs || 48), mat, function (m) { m.rotation.x = Math.PI / 2; m.position.z = z || 0; });
+  }
+  const P = function (n) { return parts[n].group; };
+
+  // ---------------------------------------------------------------- build the rocket (same dimensions as the Fusion model)
+  (function nosecone() {
+    const g = P('Nosecone'), Rb = 30, L = 186, rho = (Rb * Rb + L * L) / (2 * Rb), pts = [];
+    for (let i = 0; i <= 40; i++) {
+      const z = L - (L * i / 40);
+      pts.push([Math.max(0, (Rb - rho) + Math.sqrt(rho * rho - z * z)), z]);
+    }
+    lathe(g, pts, M.nose, 934, 56);
+    add(g, new T.CircleGeometry(30, 56), M.nose, function (m) { m.position.z = 934; });
+    cylZ(g, 880, 934, 28, M.nose);
+  })();
+
+  cylZ(P('Parachute'), 509.5, 518, 1.5, M.cord, 0, 0, 12);
+  lathe(P('Parachute'), [[0, 518], [15, 518], [21, 526], [21, 648], [15, 656], [0, 656]], M.chute, 0, 40);
+
+  (function eyeBolt() {
+    const g = P('Eye_Bolt');
+    cylZ(g, 446, 490, 3, M.brass, 0, 0, 20); cylZ(g, 460, 465, 5.5, M.brass, 0, 0, 6); cylZ(g, 445, 450, 5.5, M.brass, 0, 0, 6);
+    add(g, new T.TorusGeometry(8, 2.5, 14, 36), M.brass, function (m) { m.rotation.y = Math.PI / 2; m.position.z = 499; });
+  })();
+
+  cylZ(P('Recovery_Bulkhead'), 450, 460, 26, M.copper);
+  pins(P('Recovery_Bulkhead'), 455, 22, 27.8, 1.6, 6, 30, M.fast);
+
+  (function fc() {
+    const g = P('Flight_Computer_Board');
+    box(g, -20, 20, -0.8, 0.8, 380, 440, M.pcb); box(g, -14, 0, 0.8, 3, 388, 402, M.yellow);
+    box(g, 2, 16, 0.8, 3.5, 390, 410, M.blue); box(g, -12, -2, 0.8, 2, 415, 428, M.chip); box(g, 4, 12, 0.8, 2, 418, 430, M.chip);
+  })();
+  (function arming() {
+    const g = P('Arming_Switch_Board');
+    box(g, -7, 7, -12.4, -10.8, 395, 425, M.pcb); box(g, -4, 4, -16.4, -12.4, 404, 416, M.white);
+    [[-5, 398], [5, 398], [-5, 422], [5, 422]].forEach(function (p) {
+      add(g, new T.CylinderGeometry(1.5, 1.5, 10, 12), M.nylon, function (m) { m.position.set(p[0], -5.8, p[1]); });
+    });
+  })();
+  [['XT60_Connector_1', -11], ['XT60_Connector_2', 11]].forEach(function (d) {
+    const g = P(d[0]), x = d[1];
+    box(g, x - 7.75, x + 7.75, -4, 4, 358, 374, M.yellow);
+    cylZ(g, 374, 378, 1.75, M.gold, x - 3.6, 0, 16); cylZ(g, 374, 378, 1.75, M.gold, x + 3.6, 0, 16);
+  });
+  cylZ(P('Power_Bulkhead'), 350, 358, 26, M.fast);
+  (function tel() {
+    const g = P('Telemetry_Board');
+    box(g, -20, 20, -0.8, 0.8, 255, 345, M.pcb); box(g, -16, 4, 0.8, 4, 262, 284, M.blue); box(g, -12, 14, 0.8, 3.2, 292, 318, M.blue);
+    box(g, 6, 16, 0.8, 2, 264, 274, M.chip); box(g, -14, -4, 0.8, 2.2, 328, 338, M.chip); box(g, -10, 10, -3, -0.8, 300, 312, M.yellow);
+    cylZ(g, 318, 342, 1, M.gold, 16, 2.5, 10);
+  })();
+  cylZ(P('Avionics_Aft_Bulkhead'), 242, 250, 26, M.copper);
+  tube(P('Coupler_Tube'), 240, 460, 28, 26, M.clear);
+
+  tube(P('Upper_Airframe'), 270, 934, 30, 28, M.air);
+  pins(P('Upper_Airframe'), 285, 30, 31.5, 2.2, 6, 30, M.fast); pins(P('Upper_Airframe'), 905, 30, 31.5, 2.2, 6, 30, M.fast);
+  tube(P('Lower_Airframe'), 18, 270, 30, 28, M.air);
+  pins(P('Lower_Airframe'), 255, 30, 31.5, 2.2, 6, 30, M.fast);
+
+  tube(P('Fin_Collar_Fwd'), 136, 152, 34, 30, M.white); pins(P('Fin_Collar_Fwd'), 144, 34, 36.5, 2.2, 8, 22.5, M.fast);
+  tube(P('Fin_Collar_Aft'), 40, 56, 34, 30, M.white); pins(P('Fin_Collar_Aft'), 48, 34, 36.5, 2.2, 8, 22.5, M.fast);
+  (function fins() {
+    const s = new T.Shape(); s.moveTo(30, 152); s.lineTo(92, 52); s.lineTo(92, 14); s.lineTo(30, 44); s.closePath();
+    const geo = new T.ExtrudeGeometry(s, { depth: 3, bevelEnabled: false });
+    for (let k = 0; k < 4; k++) {
+      const g = P('Fin_' + (k + 1));
+      g.rotation.z = k * Math.PI / 2;
+      add(g, geo, M.air, function (m) { m.rotation.x = Math.PI / 2; m.position.y = 1.5; });
+    }
+  })();
+
+  tube(P('Motor_Mount_Tube'), 16, 236, 24.5, 22.5, M.mmt);
+  tube(P('Centering_Ring_Fwd'), 228, 236, 28, 24.5, M.copper);
+  tube(P('Centering_Ring_Aft'), 22, 30, 28, 24.5, M.copper);
+  tube(P('Motor_Retainer'), 6, 12, 26, 14, M.fast); tube(P('Motor_Retainer'), 12, 20, 26, 24.5, M.fast);
+  (function motor() {
+    const f = P('Forward_Closure');
+    cylZ(f, 204, 222, 17, M.alu); cylZ(f, 222, 228, 19, M.alu); cylZ(f, 228, 236, 4, M.alu, 0, 0, 16);
+    pins(f, 212, 19, 21.5, 2.2, 6, 0, M.fast);
+    tube(P('Propellant_Grain_2'), 122, 202, 16.5, 6, M.prop);
+    tube(P('Propellant_Grain_1'), 40, 120, 16.5, 6, M.prop);
+    tube(P('Motor_Casing'), 18, 222, 19, 17, M.alu);
+    const a = P('Aft_Closure');
+    tube(a, 18, 38, 17, 8.5, M.alu); tube(a, 12, 18, 19, 8.5, M.alu); pins(a, 28, 19, 21.5, 2.2, 6, 0, M.fast);
+    lathe(P('Nozzle'), [[11, 0], [13, 0], [13, 12], [8.5, 12], [8.5, 34], [7.5, 34], [4, 14], [4, 12], [11, 0]], M.graph, 0, 40);
+  })();
+
+  // ---------------------------------------------------------------- per-part centres (model space, assembled)
+  model.updateMatrixWorld(true);
+  const tmpBox = new T.Box3();
+  Object.values(parts).forEach(function (p) {
+    const bb = new T.Box3();
+    p.group.updateMatrix();
+    p.group.children.forEach(function (m) {
+      m.updateMatrix();
+      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+      tmpBox.copy(m.geometry.boundingBox).applyMatrix4(m.matrix).applyMatrix4(p.group.matrix);
+      bb.union(tmpBox);
+    });
+    p.center = bb.getCenter(new T.Vector3());
+    p.home = { pos: p.group.position.clone(), quat: p.group.quaternion.clone(), scale: p.group.scale.clone() };
+  });
+
+  // ---------------------------------------------------------------- labels (cyan, underlined, like the render)
+  const labelMeshes = [];
+  function makeLabel(p) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 96;
+    const g = c.getContext('2d');
+    g.font = '400 54px ' + FONT; const w = Math.min(460, g.measureText(p.label).width);
+    const x0 = p.side > 0 ? 22 : 512 - 22 - w;
+    g.fillStyle = 'rgba(10,12,15,0.62)'; g.fillRect(x0 - 12, 12, w + 24, 62);
+    g.fillStyle = '#3fd7ea'; g.textBaseline = 'alphabetic'; g.fillText(p.label, x0, 62);
+    g.strokeStyle = '#3fd7ea'; g.lineWidth = 3; g.beginPath();
+    if (p.side > 0) { g.moveTo(2, 80); g.lineTo(x0 + w + 10, 80); } else { g.moveTo(x0 - 10, 80); g.lineTo(510, 80); }
+    g.stroke();
+    const tex = new T.CanvasTexture(c); tex.encoding = T.sRGBEncoding;
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+    sp.scale.set(200, 37.5, 1); sp.renderOrder = 20; model.add(sp);
+    const lineGeo = new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3()]);
+    const ln = new T.Line(lineGeo, new T.LineBasicMaterial({ color: CYAN, depthTest: false, transparent: true }));
+    ln.renderOrder = 19; ln.frustumCulled = false; model.add(ln);
+    p.sprite = sp; p.line = ln;
+  }
+  const fontReady = (document.fonts && document.fonts.load) ? document.fonts.load('300 56px "Saira Semi Condensed"').catch(function () {}) : Promise.resolve();
+  fontReady.then(function () { Object.values(parts).forEach(makeLabel); });
+
+  // ---------------------------------------------------------------- state
+  let explode = 0, explodeTarget = 0, labelsOn = true, selected = null, hovered = null;
+  const N = DEF.length;
+  const tmpV = new T.Vector3(), tmpA = new T.Vector3();
+  function ease(t) { return t * t * (3 - 2 * t); }
+  function setTarget(v) { explodeTarget = Math.max(0, Math.min(1, v)); if (reduceMotion) explode = explodeTarget; }
+
+  function applyExplode() {
+    Object.values(parts).forEach(function (p) {
+      const pr = ease(Math.max(0, Math.min(1, (explode - 0.3 * p.order / N) / 0.7)));
+      p.progress = pr;
+      if (!p.manual) p.group.position.copy(p.offset).multiplyScalar(pr);
+      if (!p.sprite) return;
+      const show = labelsOn && !p.manual && ((p.key && explode > 0.55) || p.name === selected || p.name === hovered);
+      p.sprite.visible = p.line.visible = show;
+      if (!show) return;
+      tmpA.copy(p.center).add(p.group.position);
+      tmpV.set(tmpA.x + p.side * 150, tmpA.y - 60, tmpA.z + 10);
+      p.sprite.position.copy(tmpV);
+      const pos = p.line.geometry.attributes.position;
+      pos.setXYZ(0, tmpA.x, tmpA.y, tmpA.z); pos.setXYZ(1, tmpV.x - p.side * 100, tmpV.y, tmpV.z - 7.5); pos.needsUpdate = true;
+      const op = (p.name === selected || p.name === hovered) ? 1 : Math.min(1, (explode - 0.55) / 0.3);
+      p.sprite.material.opacity = op; p.line.material.opacity = op * 0.8;
+    });
+  }
+
+  // hover outline
+  const hoverBox = new T.BoxHelper(new T.Object3D(), CYAN); hoverBox.visible = false; hoverBox.material.depthTest = false; hoverBox.renderOrder = 18; scene.add(hoverBox);
+
+  // ---------------------------------------------------------------- UI (2D)
+  const slider = document.getElementById('explode');
+  const nameEl = document.getElementById('partName'), descEl = document.getElementById('partDesc'), hintEl = document.getElementById('partHint');
+  const labelsBtn = document.getElementById('labelsBtn');
+  slider.addEventListener('input', function () { setTarget(slider.value / 100); explode = explodeTarget; });
+  document.getElementById('expandBtn').addEventListener('click', function () { setTarget(1); });
+  document.getElementById('assembleBtn').addEventListener('click', function () { setTarget(0); });
+  document.getElementById('resetBtn').addEventListener('click', resetAll);
+  labelsBtn.addEventListener('click', toggleLabels);
+  window.addEventListener('keydown', function (e) {
+    if (e.target && e.target.tagName === 'INPUT') return;
+    if (e.key === 'e' || e.key === 'E') setTarget(explodeTarget > 0.5 ? 0 : 1);
+  });
+
+  function toggleLabels() {
+    labelsOn = !labelsOn;
+    labelsBtn.textContent = labelsOn ? 'Labels on' : 'Labels off';
+    labelsBtn.setAttribute('aria-pressed', String(labelsOn));
+    drawButtons();
+  }
+  function select(name) {
+    selected = name;
+    const p = name && parts[name];
+    nameEl.textContent = p ? p.label : 'Pick a part';
+    descEl.textContent = p ? p.desc : 'Drag to turn the view, scroll to zoom, and click any part to see what it is.';
+    hintEl.textContent = p ? ('Fusion component: ' + p.name) : 'Press E to expand or assemble.';
+    drawInfo();
+  }
+  function resetAll() {
+    Object.values(parts).forEach(function (p) {
+      if (p.group.parent !== model) model.attach(p.group);
+      p.group.position.copy(p.home.pos); p.group.quaternion.copy(p.home.quat); p.group.scale.copy(p.home.scale);
+      p.manual = false;
+    });
+    controllers.forEach(function (c) { c.userData.held = null; });
+    if (wrapper.parent !== scene) scene.attach(wrapper);
+    wrapper.quaternion.identity(); wrapper.scale.set(1, 1, 1);
+    wrapper.position.set(0, 0, renderer.xr.isPresenting ? -1.05 : 0);
+    explode = explodeTarget = 0; select(null);
+  }
+
+  // ---------------------------------------------------------------- desktop orbit + picking
+  const orbit = { target: new T.Vector3(0.06, 0.64, 0), theta: 0.5, phi: 1.25, radius: 1.85 };
+  function placeCamera() {
+    const o = orbit;
+    camera.position.set(o.target.x + o.radius * Math.sin(o.phi) * Math.sin(o.theta), o.target.y + o.radius * Math.cos(o.phi), o.target.z + o.radius * Math.sin(o.phi) * Math.cos(o.theta));
+    camera.lookAt(o.target);
+  }
+  placeCamera();
+  const raycaster = new T.Raycaster();
+  const pointer = new T.Vector2(-9, -9);
+  let drag = null;
+  const cv = renderer.domElement;
+  cv.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY, moved: 0 }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', function (e) {
+    pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy);
+    drag.x = e.clientX; drag.y = e.clientY;
+    orbit.theta -= dx * 0.006; orbit.phi = Math.max(0.15, Math.min(Math.PI - 0.15, orbit.phi - dy * 0.006)); placeCamera();
+  });
+  cv.addEventListener('pointerup', function () {
+    if (drag && drag.moved < 6) { const h = pickAt(); select(h ? h.part : null); }
+    drag = null;
+  });
+  cv.addEventListener('pointerleave', function () { pointer.set(-9, -9); });
+  cv.addEventListener('wheel', function (e) { e.preventDefault(); orbit.radius = Math.max(0.5, Math.min(6, orbit.radius * (1 + Math.sign(e.deltaY) * 0.08))); placeCamera(); }, { passive: false });
+  function visiblePickables() { return pickables.filter(function (m) { return m.visible; }); }
+  function pickAt() {
+    raycaster.setFromCamera(pointer, camera);
+    const hit = raycaster.intersectObjects(visiblePickables(), false)[0];
+    return hit ? { part: hit.object.userData.part } : null;
+  }
+
+  // ---------------------------------------------------------------- VR panels (only visible in the headset)
+  const vrUI = new T.Group(); vrUI.visible = false; scene.add(vrUI);
+  function panelTexture(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return { c: c, g: c.getContext('2d'), t: t }; }
+  const BTN = [
+    { id: 'expand', text: 'Expand all', act: function () { setTarget(1); } },
+    { id: 'assemble', text: 'Assemble', act: function () { setTarget(0); } },
+    { id: 'labels', text: function () { return labelsOn ? 'Labels on' : 'Labels off'; }, act: toggleLabels },
+    { id: 'reset', text: 'Reset', act: resetAll }
+  ];
+  const buttonMeshes = [];
+  BTN.forEach(function (b, i) {
+    b.tex = panelTexture(384, 128);
+    b.mesh = new T.Mesh(new T.PlaneGeometry(0.21, 0.07), new T.MeshBasicMaterial({ map: b.tex.t, transparent: true }));
+    b.mesh.position.set(0, -i * 0.085, 0); b.mesh.userData.button = b; vrUI.add(b.mesh); buttonMeshes.push(b.mesh);
+  });
+  const btnGroupPos = new T.Vector3(-0.62, 1.32, -0.78);
+  BTN.forEach(function (b) { b.mesh.position.add(btnGroupPos); b.mesh.rotation.y = 0.55; });
+  function drawButtons() {
+    BTN.forEach(function (b) {
+      const g = b.tex.g, hot = b.hot;
+      g.clearRect(0, 0, 384, 128);
+      g.fillStyle = hot ? 'rgba(63,215,234,0.95)' : 'rgba(14,17,21,0.82)'; g.fillRect(0, 0, 384, 128);
+      g.strokeStyle = '#3fd7ea'; g.lineWidth = 4; g.strokeRect(2, 2, 380, 124);
+      g.fillStyle = hot ? '#061114' : '#e8ecef'; g.font = '400 58px ' + FONT; g.textBaseline = 'middle';
+      g.fillText(typeof b.text === 'function' ? b.text() : b.text, 26, 66);
+      b.tex.t.needsUpdate = true;
+    });
+  }
+  const info = panelTexture(768, 420);
+  const infoMesh = new T.Mesh(new T.PlaneGeometry(0.46, 0.2515), new T.MeshBasicMaterial({ map: info.t, transparent: true }));
+  infoMesh.position.set(0.66, 1.42, -0.74); infoMesh.rotation.y = -0.55; vrUI.add(infoMesh);
+  function wrap(g, text, x, y, maxW, lh) {
+    const words = text.split(' '); let line = '';
+    words.forEach(function (w) {
+      const test = line ? line + ' ' + w : w;
+      if (g.measureText(test).width > maxW && line) { g.fillText(line, x, y); line = w; y += lh; } else line = test;
+    });
+    if (line) g.fillText(line, x, y);
+  }
+  function drawInfo() {
+    const g = info.g, p = selected && parts[selected];
+    g.clearRect(0, 0, 768, 420);
+    g.fillStyle = 'rgba(14,17,21,0.82)'; g.fillRect(0, 0, 768, 420);
+    g.fillStyle = '#3fd7ea'; g.fillRect(0, 0, 5, 420);
+    g.font = '300 66px ' + FONT; g.fillStyle = '#3fd7ea'; g.textBaseline = 'alphabetic';
+    g.fillText(p ? p.label : 'SPARC rocket', 34, 82);
+    g.font = '400 32px ' + FONT; g.fillStyle = '#e8ecef';
+    wrap(g, p ? p.desc : 'Point at a part and pull the trigger to identify it.', 34, 140, 700, 40);
+    g.font = '400 26px ' + FONT; g.fillStyle = '#8d96a1';
+    const tips = ['Trigger: identify a part, or press a button', 'Grip on a part: pull it out by hand', 'Grip on empty space: move the whole rocket', 'Thumbstick up/down: expand or assemble'];
+    tips.forEach(function (t, i) { g.fillText(t, 34, 262 + i * 36); });
+    info.t.needsUpdate = true;
+  }
+  fontReady.then(function () { drawButtons(); drawInfo(); });
+
+  // ---------------------------------------------------------------- XR controllers
+  const tmpM = new T.Matrix4();
+  const controllers = [0, 1].map(function (i) {
+    const c = renderer.xr.getController(i);
+    const ray = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(0, 0, 0), new T.Vector3(0, 0, -1)]), new T.LineBasicMaterial({ color: CYAN }));
+    ray.scale.z = 3; c.add(ray); c.userData.ray = ray;
+    c.addEventListener('connected', function (e) { c.userData.source = e.data; });
+    c.addEventListener('disconnected', function () { c.userData.source = null; });
+    c.addEventListener('selectstart', function () { onTrigger(c); });
+    c.addEventListener('squeezestart', function () { onGrip(c); });
+    c.addEventListener('squeezeend', function () { onRelease(c); });
+    scene.add(c);
+    const grip = renderer.xr.getControllerGrip(i);
+    grip.add(new T.Mesh(new T.CylinderGeometry(0.018, 0.022, 0.11, 16), new T.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.6 })));
+    grip.children[0].rotation.x = Math.PI / 2.4;
+    scene.add(grip);
+    return c;
+  });
+  function controllerHit(c) {
+    tmpM.identity().extractRotation(c.matrixWorld);
+    raycaster.ray.origin.setFromMatrixPosition(c.matrixWorld);
+    raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tmpM);
+    const hit = raycaster.intersectObjects(buttonMeshes.concat(visiblePickables()), false)[0];
+    return hit || null;
+  }
+  function onTrigger(c) {
+    const h = controllerHit(c);
+    if (h && h.object.userData.button) { h.object.userData.button.act(); drawButtons(); return; }
+    if (h && h.object.userData.part) { select(h.object.userData.part); return; }
+    setTarget(explodeTarget > 0.5 ? 0 : 1);
+  }
+  function onGrip(c) {
+    const h = controllerHit(c);
+    if (h && h.object.userData.part) {
+      const p = parts[h.object.userData.part];
+      p.manual = true; c.attach(p.group); c.userData.held = p.group; select(p.name);
+    } else {
+      c.attach(wrapper); c.userData.held = wrapper;
+    }
+  }
+  function onRelease(c) {
+    const held = c.userData.held; if (!held) return;
+    if (held === wrapper) scene.attach(wrapper); else model.attach(held);
+    c.userData.held = null;
+  }
+
+  // ---------------------------------------------------------------- VR session
+  const vrBtn = document.getElementById('vrBtn'), vrStatus = document.getElementById('vrStatus');
+  const inFrame = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
+  function frameHint() { return inFrame ? ' If it doesn\u2019t start, <a href="' + location.href + '" target="_blank" rel="noopener">open this page on its own</a> and try again.' : ''; }
+  if (navigator.xr && navigator.xr.isSessionSupported) {
+    navigator.xr.isSessionSupported('immersive-vr').then(function (ok) {
+      if (ok) { vrBtn.hidden = false; vrStatus.innerHTML = 'Headset ready. Stand about a metre back from the rocket.' + frameHint(); }
+      else vrStatus.textContent = 'No headset found. Open this page in the Meta Quest Browser to step inside.';
+    }).catch(function () { vrStatus.textContent = 'No headset found. Open this page in the Meta Quest Browser to step inside.'; });
+  } else {
+    vrStatus.textContent = 'No headset found. Open this page in the Meta Quest Browser to step inside.';
+  }
+  vrBtn.addEventListener('click', function () {
+    navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] }).then(function (session) {
+      renderer.xr.setReferenceSpaceType('local-floor');
+      return renderer.xr.setSession(session);
+    }).catch(function (err) {
+      vrStatus.innerHTML = 'VR couldn\u2019t start: ' + (err && err.message ? err.message : err) + '.' + frameHint();
+    });
+  });
+  renderer.xr.addEventListener('sessionstart', function () {
+    wrapper.position.set(0, 0, -1.05); vrUI.visible = true; drawButtons(); drawInfo();
+  });
+  renderer.xr.addEventListener('sessionend', function () {
+    controllers.forEach(onRelease);
+    wrapper.position.set(0, 0, 0); wrapper.quaternion.identity(); vrUI.visible = false; placeCamera();
+  });
+
+  // ---------------------------------------------------------------- loop
+  window.addEventListener('resize', function () {
+    camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+  let last = performance.now();
+  renderer.setAnimationLoop(function () {
+    const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+    let hov = null;
+    if (renderer.xr.isPresenting) {
+      BTN.forEach(function (b) { b.wasHot = b.hot; b.hot = false; });
+      controllers.forEach(function (c) {
+        const src = c.userData.source;
+        if (src && src.gamepad) {
+          const ax = src.gamepad.axes, y = ax.length > 3 ? ax[3] : (ax[1] || 0), x = ax.length > 2 ? ax[2] : (ax[0] || 0);
+          if (Math.abs(y) > 0.15) { setTarget(explode - y * dt * 0.9); explode = explodeTarget; }
+          if (Math.abs(x) > 0.3 && !c.userData.held) wrapper.rotation.y -= x * dt * 1.4;
+        }
+        const h = c.userData.held ? null : controllerHit(c);
+        c.userData.ray.scale.z = h ? h.distance : 3;
+        if (h && h.object.userData.button) h.object.userData.button.hot = true;
+        else if (h && h.object.userData.part && !hov) hov = h.object.userData.part;
+      });
+      if (BTN.some(function (b) { return b.hot !== b.wasHot; })) drawButtons();
+    } else if (!drag) {
+      const h = pickAt(); hov = h ? h.part : null;
+      cv.style.cursor = hov ? 'pointer' : 'grab';
+    }
+    hovered = hov;
+    if (hov) { hoverBox.setFromObject(parts[hov].group); hoverBox.visible = true; } else hoverBox.visible = false;
+    if (!reduceMotion) explode += (explodeTarget - explode) * Math.min(1, dt * 3.2);
+    if (Math.abs(explodeTarget - explode) < 0.0005) explode = explodeTarget;
+    if (document.activeElement !== slider) slider.value = Math.round(explode * 100);
+    applyExplode();
+    renderer.render(scene, camera);
+  });
+})();
+</script>
+</body>
+</html>

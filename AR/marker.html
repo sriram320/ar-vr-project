@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SPARC rocket — marker AR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/aframe@1.3.0/dist/aframe-v1.3.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@ar-js-org/ar.js@3.4.5/aframe/build/aframe-ar.js"></script>
+<script src="js/sparc-rocket-model.js"></script>
+<script>
+  // Registered before <a-scene> is parsed, as A-Frame requires.
+  window.APP = { rocket: null, holder: null, explode: 0, target: 0,
+                 reduceMotion: !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) };
+  AFRAME.registerComponent('sparc-rocket', {
+    init: function () {
+      const T = AFRAME.THREE, A = window.APP;
+      A.rocket = SparcRocket.create(T, { labelScale: 0.75 });
+      // Lay the rocket flat across the marker, like a model on a display stand:
+      // 1.45 marker-widths long, nose towards the top edge of the printed marker.
+      const s = 1.45 / A.rocket.heightMetres;
+      const lay = new T.Group();
+      lay.rotation.x = -Math.PI / 2;
+      lay.position.set(0, 0.095 * s, 0.56 * s);   // fins clear the paper, rocket centred on the marker
+      lay.scale.setScalar(s);
+      lay.add(A.rocket.model);
+      A.holder = new T.Group();                    // spun by the Turn button
+      A.holder.add(lay);
+      this.el.setObject3D('mesh', A.holder);
+    },
+    tick: function (t, dt) {
+      const A = window.APP; if (!A.rocket) return;
+      if (!A.reduceMotion) A.explode += (A.target - A.explode) * Math.min(1, (dt / 1000) * 3.2);
+      if (Math.abs(A.target - A.explode) < 0.0005) A.explode = A.target;
+      const slider = document.getElementById('explode');
+      if (slider && document.activeElement !== slider) slider.value = Math.round(A.explode * 100);
+      A.rocket.setExplode(A.explode); A.rocket.update();
+    }
+  });
+</script>
+<style>
+  :root { --panel: rgba(14, 17, 21, .82); --ink: #e8ecef; --muted: #9aa3ad; --accent: #ff9a3c; --hair: rgba(255, 154, 60, .55); }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: "Saira Semi Condensed", "Segoe UI", Arial, sans-serif; color: var(--ink); }
+  .ui { position: fixed; z-index: 10; left: 12px; right: 12px; max-width: 420px; background: var(--panel);
+        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 14px; }
+  .info { top: calc(12px + env(safe-area-inset-top, 0px)); padding: 10px 14px 12px; }
+  .info h2 { margin: 0; font-weight: 300; font-size: 26px; line-height: 1.1; color: var(--accent); }
+  .info p { margin: 4px 0 0; font-size: 15px; line-height: 1.38; }
+  .info small { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; }
+  .rail { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); padding: 12px 14px 14px; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 0 0 4px; }
+  input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0 0 10px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button, a.btn { font: 400 16px/1 "Saira Semi Condensed", "Segoe UI", Arial, sans-serif; color: var(--ink); background: transparent;
+           border: 1px solid var(--hair); border-radius: 9px; padding: 9px 13px 10px; cursor: pointer; text-decoration: none; }
+  button.primary { background: var(--accent); color: #1a0e02; border-color: var(--accent); font-weight: 600; }
+  #track { display: inline-block; margin-left: 6px; width: 9px; height: 9px; border-radius: 50%; background: #c0392b; vertical-align: middle; }
+  #track.on { background: #2ecc71; }
+  @media (min-width: 900px) { .rail { width: 380px; right: auto; } .info { left: auto; right: 16px; width: 380px; } }
+</style>
+</head>
+<body>
+<aside class="ui info" aria-live="polite">
+  <h2 id="partName">Show the Hiro marker</h2>
+  <p id="partDesc">Print <a href="markers/hiro.png" style="color:var(--accent)">markers/hiro.png</a> (or open it on another screen) and point your camera at it. The SPARC rocket stands on the marker.</p>
+  <small><span id="trackTxt">Marker not found</span><span id="track"></span></small>
+</aside>
+
+<section class="ui rail" aria-label="Controls">
+  <label for="explode">Expand</label>
+  <input id="explode" type="range" min="0" max="100" value="0">
+  <div class="row">
+    <button id="expandBtn" class="primary">Expand all</button>
+    <button id="assembleBtn">Assemble</button>
+    <button id="labelsBtn" aria-pressed="true">Labels on</button>
+    <button id="spinBtn" aria-label="Turn rocket">⟳ Turn</button>
+    <a class="btn" href="index.html">Markerless AR</a>
+  </div>
+</section>
+
+<a-scene embedded vr-mode-ui="enabled: false" renderer="antialias: true; colorManagement: true; logarithmicDepthBuffer: true"
+         arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono; trackingMethod: best; cameraParametersUrl: markers/camera_para.dat;">
+  <a-entity light="type: hemisphere; color: #f2f4f7; groundColor: #3a3530; intensity: 0.9"></a-entity>
+  <a-entity light="type: directional; intensity: 1.1" position="1 3 2"></a-entity>
+  <a-marker id="marker" type="pattern" url="markers/patt.hiro" smooth="true" smoothCount="6" smoothTolerance="0.01" smoothThreshold="4">
+    <a-entity id="rocket" sparc-rocket></a-entity>
+  </a-marker>
+  <a-entity camera></a-entity>
+</a-scene>
+
+<script>
+(function () {
+  'use strict';
+  const T = AFRAME.THREE, A = window.APP;
+  let labelsOn = true;
+  const el = function (id) { return document.getElementById(id); };
+  const slider = el('explode');
+  function setTarget(v) { A.target = Math.max(0, Math.min(1, v)); if (A.reduceMotion) A.explode = A.target; }
+  slider.addEventListener('input', function () { setTarget(slider.value / 100); A.explode = A.target; });
+  el('expandBtn').addEventListener('click', function () { setTarget(1); });
+  el('assembleBtn').addEventListener('click', function () { setTarget(0); });
+  el('labelsBtn').addEventListener('click', function () {
+    labelsOn = !labelsOn; if (A.rocket) A.rocket.setLabels(labelsOn);
+    this.textContent = labelsOn ? 'Labels on' : 'Labels off'; this.setAttribute('aria-pressed', String(labelsOn));
+  });
+  el('spinBtn').addEventListener('click', function () { if (A.holder) A.holder.rotation.y -= Math.PI / 6; });
+
+  // marker tracking status
+  const marker = el('marker');
+  marker.addEventListener('markerFound', function () {
+    A.markerSeen = true;
+    el('track').classList.add('on'); el('trackTxt').textContent = 'Tracking';
+    if (A.rocket && !A.rocket.state.selected) { el('partName').textContent = 'SPARC rocket'; el('partDesc').textContent = 'Tap any part to identify it. Use Expand to pull the rocket apart.'; }
+  });
+  marker.addEventListener('markerLost', function () { el('track').classList.remove('on'); el('trackTxt').textContent = 'Marker lost \u2014 point the camera back at it'; });
+
+  // tap a part to identify it
+  const raycaster = new T.Raycaster(), ndc = new T.Vector2();
+  window.addEventListener('click', function (e) {
+    if (!A.rocket || (e.target.closest && e.target.closest('.ui'))) return;
+    const sc = document.querySelector('a-scene'), cam = sc.camera, canvas = sc.canvas;
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();   // AR.js writes the projection matrix directly
+    raycaster.setFromCamera(ndc, cam);
+    const p = A.rocket.partAt(raycaster);
+    A.rocket.select(p ? p.name : null);
+    el('partName').textContent = p ? p.label : 'SPARC rocket';
+    el('partDesc').textContent = p ? p.desc : 'Tap any part to identify it. Use Expand to pull the rocket apart.';
+  });
+})();
+</script>
+</body>
+</html>

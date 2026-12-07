@@ -53,3 +53,7 @@ The Oculus Go is not supported (its browser has no modern WebXR). On a computer 
 
 - Rocket dimensions are estimated from the team's renders, not from official drawings.
 - The car is a simplified educational assembly, not a specific production car.
+
+## Presentation
+
+[`presentation/VR_Project_Car_Assembly_and_SPARC_Rocket.pptx`](presentation/VR_Project_Car_Assembly_and_SPARC_Rocket.pptx) — 14 slides: problem, objectives, both models, Fusion 360 modelling, architecture, interaction design, walkthroughs, results, repository, limitations.

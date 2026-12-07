@@ -52,3 +52,7 @@ Camera access needs HTTPS — use GitHub Pages or another HTTPS server, not `fil
 - Markerless AR is not available in iPhone Safari (no WebXR) — use marker mode there.
 - Marker tracking needs good light and a flat, uncreased marker; it drifts when the marker is small in the frame.
 - Rocket dimensions are estimated from the team's renders, not from the official drawings.
+
+## Presentation
+
+[`presentation/AR_Project_SPARC_Rocket_AR.pptx`](presentation/AR_Project_SPARC_Rocket_AR.pptx) — 13 slides: problem, objectives, model, architecture, tracking, workflow, results, repository, limitations.

@@ -5,7 +5,14 @@ Places the SPARC Rocketry Team's solid-fuel rocket in the real world through the
 **Student:** Sriram Kundapur · R23EA122 · AIML B · REVA University
 **Course:** Augmented and Virtual Reality (B19CS7041)
 
-![Marker AR, expanded](docs/screenshots/ar_marker_expanded.png)
+## Demo
+
+*Screen recordings of the working models in a desktop browser. Marker AR was recorded with a simulated camera showing the printed Hiro marker moving on a desk. Click a GIF for the full-quality MP4.*
+
+| Marker mode | App preview |
+|---|---|
+| [![Marker AR: the rocket tracks a moving Hiro marker and expands on it](docs/videos/ar_marker.gif)](docs/videos/ar_marker.mp4) | [![AR app preview: expand, select the parachute, orbit, assemble](docs/videos/ar_preview.gif)](docs/videos/ar_preview.mp4) |
+| The rocket follows the moving marker, expands, turns and reassembles | Expand, click the parachute, orbit, assemble |
 
 ## Two AR modes
 
@@ -53,6 +60,8 @@ Camera access needs HTTPS — use GitHub Pages or another HTTPS server, not `fil
 - Marker tracking needs good light and a flat, uncreased marker; it drifts when the marker is small in the frame.
 - Rocket dimensions are estimated from the team's renders, not from the official drawings.
 
-## Presentation
+## Presentation and report
 
 [`presentation/AR_Project_SPARC_Rocket_AR.pptx`](presentation/AR_Project_SPARC_Rocket_AR.pptx) — 13 slides: problem, objectives, model, architecture, tracking, workflow, results, repository, limitations.
+
+Project report: [`report/AR_Project_Report_SPARC_Rocket_AR.docx`](report/AR_Project_Report_SPARC_Rocket_AR.docx).

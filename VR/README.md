@@ -5,7 +5,14 @@ Two interactive, explodable assemblies modelled in **Autodesk Fusion 360** and e
 **Student:** Sriram Kundapur · R23EA122 · AIML B · REVA University
 **Course:** Augmented and Virtual Reality (B19CS7041)
 
-![VR car assembly, expanded](docs/screenshots/vr_car_expanded.png)
+## Demo
+
+*Screen recordings of the working models in a desktop browser. Click a GIF for the full-quality MP4.*
+
+| VR car assembly | SPARC rocket |
+|---|---|
+| [![VR car assembly: orbit, expand, select the engine, assemble](docs/videos/vr_car_assembly.gif)](docs/videos/vr_car_assembly.mp4) | [![SPARC rocket VR: expand, select the parachute, orbit, assemble](docs/videos/vr_sparc_rocket.gif)](docs/videos/vr_sparc_rocket.mp4) |
+| Orbit, expand all 27 parts, click the engine, assemble | Expand all 30 parts, click the parachute, orbit, assemble |
 
 ## The two models
 
@@ -54,6 +61,8 @@ The Oculus Go is not supported (its browser has no modern WebXR). On a computer 
 - Rocket dimensions are estimated from the team's renders, not from official drawings.
 - The car is a simplified educational assembly, not a specific production car.
 
-## Presentation
+## Presentation and report
 
 [`presentation/VR_Project_Car_Assembly_and_SPARC_Rocket.pptx`](presentation/VR_Project_Car_Assembly_and_SPARC_Rocket.pptx) — 14 slides: problem, objectives, both models, Fusion 360 modelling, architecture, interaction design, walkthroughs, results, repository, limitations.
+
+Project report: [`report/VR_Project_Report_Car_Assembly_and_SPARC_Rocket.docx`](report/VR_Project_Report_Car_Assembly_and_SPARC_Rocket.docx).
